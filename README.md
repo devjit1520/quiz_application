@@ -1,149 +1,348 @@
-QuizMaster — Frontend Quiz Application
+<div align="center">
 
-QuizMaster is a modern, responsive quiz application built with React and Tailwind CSS. It helps frontend learners practice JavaScript, React, and HTML through timed challenges, XP rewards, streaks, achievements, progress tracking, and detailed performance analytics.
+# 🚀 QuizMaster
 
-Live Demo
+### A Modern Frontend Quiz Application for Developers
 
-Live Website: Add your Vercel URL here
+Learn, practice, and master frontend development through interactive quizzes, XP progression, achievements, and real-time progress tracking.
 
-GitHub Repository: https://github.com/devjit1520/quiz-application
+<br>
 
-Features
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
+![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=for-the-badge&logo=vite)
+![TailwindCSS](https://img.shields.io/badge/TailwindCSS-4-38BDF8?style=for-the-badge&logo=tailwind-css)
+![Framer Motion](https://img.shields.io/badge/Framer_Motion-Animation-FF0080?style=for-the-badge)
+![License](https://img.shields.io/badge/Portfolio_Project-Yes-7CFC00?style=for-the-badge)
 
-JavaScript, React, and HTML quiz categories
+<br>
 
-Easy, Medium, Hard, and Mixed difficulty modes
+🌐 **Live Demo:** https://YOUR-VERCEL-LINK.vercel.app
 
-Custom question count and timer
+📂 **Repository:** https://github.com/devjit1520/quiz-application
 
-Question and option shuffling
+</div>
 
-Daily challenges
+---
 
-XP, levels, ranks, and streaks
+# 📖 About
 
-Achievements and badges
+**QuizMaster** is a premium frontend quiz platform designed for developers who want to improve their JavaScript, React, and HTML skills through interactive challenges.
 
-Quiz history with filters and search
+The application combines a modern Terminal-inspired UI with gamification features such as XP, levels, achievements, learning streaks, analytics, and detailed performance tracking.
 
-Weekly goals and activity tracking
+Unlike traditional quiz applications, QuizMaster focuses on providing an engaging learning experience with smooth animations, responsive layouts, and a polished user interface.
 
-Category analytics
+---
 
-Answer review
+# ✨ Features
 
-Editable player profile
+## 🎯 Learning Experience
 
-Light and dark mode
+- JavaScript Quiz
+- React Quiz
+- HTML Quiz
+- Multiple Difficulty Levels
+- Timed Quiz Mode
+- Question Shuffle
+- Answer Shuffle
+- Daily Challenge
+- Quiz Review
+- Performance Analytics
 
-Backup, restore, and reset tools
+---
 
-Responsive Terminal Noir interface
+## 🏆 Gamification
 
-LocalStorage persistence
+- XP System
+- Player Levels
+- Rank Titles
+- Learning Streaks
+- Achievement Badges
+- Quiz History
+- Weekly Goals
+- Best Score Tracking
+- Progress Dashboard
 
-Tech Stack
+---
 
-React
+## 🎨 Premium UI
 
-Vite
+- Terminal Noir Theme
+- Dark / Light Mode
+- Glassmorphism
+- Neon Glow Effects
+- Animated Components
+- Smooth Page Transitions
+- Responsive Layout
+- Interactive Dashboard
+- Premium Navbar
+- Beautiful Footer
 
-Tailwind CSS
+---
 
-Framer Motion
+## ⚙️ Settings
 
-React Icons
+- Export Progress
+- Import Backup
+- Reset Progress
+- Reset Achievements
+- Reset Complete Application
+- Local Storage Management
 
-React Confetti
+---
 
-LocalStorage
+# 🖼️ Screenshots
 
-Project Structure
+> Create a folder named:
 
-src/
-├── components/
-│   ├── dashboard/
-│   ├── home/
-│   ├── layout/
-│   ├── profile/
-│   ├── quiz/
-│   └── settings/
-├── data/
-├── hooks/
-├── pages/
-├── utils/
+```text
+public/screenshots/
+```
+
+Add these screenshots:
+
+```
+quizmaster-home.png
+quizmaster-dashboard.png
+quizmaster-profile.png
+quizmaster-achievements.png
+quizmaster-quiz.png
+quizmaster-result.png
+```
+
+Then use:
+
+```markdown
+## Home
+
+![Home](public/screenshots/quizmaster-home.png)
+
+---
+
+## Dashboard
+
+![Dashboard](public/screenshots/quizmaster-dashboard.png)
+
+---
+
+## Profile
+
+![Profile](public/screenshots/quizmaster-profile.png)
+
+---
+
+## Achievements
+
+![Achievements](public/screenshots/quizmaster-achievements.png)
+
+---
+
+## Quiz
+
+![Quiz](public/screenshots/quizmaster-quiz.png)
+
+---
+
+## Result
+
+![Result](public/screenshots/quizmaster-result.png)
+```
+
+---
+
+# 🛠 Tech Stack
+
+| Frontend | UI | Animation | Storage |
+|-----------|----|-----------|----------|
+| React | Tailwind CSS | Framer Motion | LocalStorage |
+| Vite | React Icons | CSS Animations | Browser Storage |
+
+---
+
+# 📂 Folder Structure
+
+```text
+src
+│
+├── assets
+│
+├── components
+│   ├── dashboard
+│   ├── home
+│   ├── layout
+│   ├── profile
+│   ├── quiz
+│   ├── settings
+│   └── common
+│
+├── data
+│
+├── hooks
+│
+├── pages
+│
+├── utils
+│
 ├── App.jsx
-├── index.css
-└── main.jsx
+├── main.jsx
+└── index.css
+```
 
-Installation
+---
 
+# 🚀 Installation
+
+Clone the repository
+
+```bash
 git clone https://github.com/devjit1520/quiz-application.git
+```
+
+Go into the project
+
+```bash
 cd quiz-application
+```
+
+Install dependencies
+
+```bash
 npm install
+```
+
+Run development server
+
+```bash
 npm run dev
+```
 
-Create a production build:
+Create production build
 
+```bash
 npm run build
+```
+
+Preview production build
+
+```bash
 npm run preview
+```
 
+---
 
-Application Flow
+# 🎮 Application Flow
 
-Choose a quiz category.
+```text
+Home
 
-Configure difficulty, question count, timer, and shuffle options.
+↓
 
-Complete the timed quiz.
+Choose Category
 
-Review score, XP, streak, and achievements.
+↓
 
-Inspect submitted answers.
+Select Difficulty
 
-Track progress through the dashboard, profile, analytics, achievements, and history sections.
+↓
 
-Local Data
+Configure Quiz
 
-QuizMaster stores quiz history, player profile, XP, levels, achievements, daily challenge status, weekly goals, theme preference, and best scores in LocalStorage.
+↓
 
-The Settings section supports JSON backup export and import.
+Start Quiz
 
-Deployment
+↓
 
-Recommended Vercel settings:
+Answer Questions
 
-Framework Preset: Vite
-Build Command: npm run build
-Output Directory: dist
-Install Command: npm install
+↓
 
-Future Improvements
+View Result
 
-Authentication
+↓
 
-Cloud synchronization
+Review Answers
 
-Leaderboards
+↓
 
-Multiplayer quiz battles
+Earn XP
 
-AI-generated quizzes
+↓
 
-Adaptive difficulty
+Unlock Achievements
 
-More programming categories
+↓
 
-PWA support
+Track Dashboard
 
-Author
+↓
 
-Devjit Mondal
+Improve Skills
+```
 
-GitHub: https://github.com/devjit1520
+---
 
-LinkedIn: Add your LinkedIn URL here
+# 💾 Data Persistence
 
-License
+QuizMaster stores:
 
-Available for learning, portfolio presentation, and personal development.
+- Player Profile
+- XP
+- Levels
+- Quiz History
+- Achievements
+- Streak
+- Weekly Goal
+- Theme Preference
+- Best Scores
+
+using **LocalStorage**.
+
+---
+
+# 📈 Future Improvements
+
+- User Authentication
+- Cloud Sync
+- Leaderboards
+- Multiplayer Battles
+- AI Generated Questions
+- Adaptive Difficulty
+- Backend Integration
+- Progressive Web App
+- Offline Mode
+- Certificate Generation
+
+---
+
+# 👨‍💻 Author
+
+## Devjit Mondal
+
+Frontend Developer
+
+- GitHub: https://github.com/devjit1520
+- LinkedIn: https://www.linkedin.com/in/YOUR-LINKEDIN/
+- Portfolio: https://YOUR-PORTFOLIO.vercel.app
+
+---
+
+# ⭐ Support
+
+If you like this project,
+
+⭐ Star this repository
+
+🍴 Fork it
+
+🧠 Share your feedback
+
+---
+
+<div align="center">
+
+Made with ❤️ using React & Tailwind CSS
+
+**QuizMaster © 2026**
+
+</div>
