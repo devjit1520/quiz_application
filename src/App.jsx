@@ -3,54 +3,117 @@ import { useState } from "react";
 import Home from "./pages/Home";
 import Quiz from "./pages/Quiz";
 
+import Footer from "./components/layout/Footer";
+import ThemeToggle from "./components/layout/ThemeToggle";
+import QuizSetupModal from "./components/quiz/QuizSetupModal";
+
 import useTheme from "./hooks/useTheme";
 
-import ThemeToggle from "./components/layout/ThemeToggle";
-import Footer from "./components/layout/Footer";
-
 function App() {
-  const [selectedQuiz, setSelectedQuiz] = useState(null);
+  const [activeQuiz, setActiveQuiz] =
+    useState(null);
 
-  const { darkMode, setDarkMode } = useTheme();
+  const [setupQuiz, setSetupQuiz] =
+    useState(null);
+
+  const [
+    historyRefreshKey,
+    setHistoryRefreshKey,
+  ] = useState(0);
+
+  const {
+    darkMode,
+    setDarkMode,
+  } = useTheme();
+
+  const handleSelectQuiz = (
+    quiz,
+  ) => {
+    setSetupQuiz(quiz);
+  };
+
+  const handleStartQuiz = ({
+    quiz,
+    settings,
+  }) => {
+    setActiveQuiz({
+      quiz,
+      settings,
+    });
+
+    setSetupQuiz(null);
+  };
+
+  const handleCloseSetup = () => {
+    setSetupQuiz(null);
+  };
+
+  const handleGoHome = () => {
+    setActiveQuiz(null);
+
+    setHistoryRefreshKey(
+      (previous) => previous + 1,
+    );
+  };
 
   return (
     <div
       className="
-      min-h-screen
-      flex
-      flex-col
-      bg-gray-100
-      text-gray-900
-      dark:bg-slate-950
-      dark:text-white
-      transition-all
-      duration-300
+        flex
+        min-h-screen
+        flex-col
+        bg-slate-50
+        text-slate-900
+        transition-colors
+        duration-300
+        dark:bg-slate-950
+        dark:text-white
       "
     >
-      {/* Theme Toggle Button */}
-      <div className="fixed top-5 right-5 z-50">
+      {/* Theme toggle */}
+      <div className="fixed right-5 top-5 z-50">
         <ThemeToggle
           darkMode={darkMode}
           setDarkMode={setDarkMode}
         />
       </div>
 
-      {/* Main Content */}
+      {/* Main content */}
       <main className="flex-1">
-        {selectedQuiz ? (
+        {activeQuiz ? (
           <Quiz
-            quiz={selectedQuiz}
-            goHome={() => setSelectedQuiz(null)}
+            quiz={activeQuiz.quiz}
+            settings={
+              activeQuiz.settings
+            }
+            goHome={handleGoHome}
           />
         ) : (
           <Home
-            startQuiz={setSelectedQuiz}
+            startQuiz={
+              handleSelectQuiz
+            }
+            historyRefreshKey={
+              historyRefreshKey
+            }
           />
         )}
       </main>
 
-      {/* Footer (Only on Home Page) */}
-      {!selectedQuiz && <Footer />}
+      {/* Footer only on home page */}
+      {!activeQuiz && <Footer />}
+
+      {/* Quiz setup modal */}
+      <QuizSetupModal
+        quiz={setupQuiz}
+        open={Boolean(setupQuiz)}
+        onClose={
+          handleCloseSetup
+        }
+        onStart={
+          handleStartQuiz
+        }
+      />
     </div>
   );
 }
