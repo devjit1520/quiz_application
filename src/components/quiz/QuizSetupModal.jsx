@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import {
   AnimatePresence,
@@ -7,18 +11,19 @@ import {
 
 import {
   FaBolt,
+  FaCheck,
   FaClock,
+  FaCode,
+  FaCog,
+  FaFire,
+  FaLayerGroup,
   FaPlay,
-  FaQuestionCircle,
   FaRandom,
+  FaSlidersH,
+  FaTerminal,
   FaTimes,
+  FaTrophy,
 } from "react-icons/fa";
-
-import {
-  defaultQuizSettings,
-  getQuizSettings,
-  saveQuizSettings,
-} from "../../utils/quizSettings";
 
 const difficultyOptions = [
   {
@@ -26,25 +31,42 @@ const difficultyOptions = [
     label: "Mixed",
     description:
       "Questions from all difficulty levels.",
+    icon: FaLayerGroup,
+    accent: "#c8a5ff",
   },
   {
     value: "Easy",
     label: "Easy",
     description:
-      "Best for beginners and quick practice.",
+      "Ideal for warming up and reviewing basics.",
+    icon: FaBolt,
+    accent: "#8dfb56",
   },
   {
     value: "Medium",
     label: "Medium",
     description:
-      "A balanced challenge for regular practice.",
+      "Balanced questions for regular practice.",
+    icon: FaFire,
+    accent: "#ffbd59",
   },
   {
     value: "Hard",
     label: "Hard",
     description:
-      "Advanced concepts and difficult questions.",
+      "Advanced questions for experienced learners.",
+    icon: FaTrophy,
+    accent: "#ff817a",
   },
+];
+
+const timerOptions = [
+  10,
+  15,
+  20,
+  30,
+  45,
+  60,
 ];
 
 function QuizSetupModal({
@@ -53,184 +75,211 @@ function QuizSetupModal({
   onClose,
   onStart,
 }) {
-  const [settings, setSettings] =
-    useState(defaultQuizSettings);
+  const [difficulty, setDifficulty] =
+    useState("Mixed");
 
-  const filteredQuestions = useMemo(() => {
-    if (!quiz?.questions) {
-      return [];
-    }
+  const [
+    questionCount,
+    setQuestionCount,
+  ] = useState(5);
 
-    if (
-      settings.difficulty === "Mixed"
-    ) {
-      return quiz.questions;
-    }
+  const [
+    timePerQuestion,
+    setTimePerQuestion,
+  ] = useState(15);
 
-    return quiz.questions.filter(
-      (question) =>
-        question.difficulty ===
-        settings.difficulty,
-    );
-  }, [
-    quiz,
-    settings.difficulty,
-  ]);
+  const [
+    shuffleQuestions,
+    setShuffleQuestions,
+  ] = useState(true);
+
+  const [
+    shuffleOptions,
+    setShuffleOptions,
+  ] = useState(true);
+
+  const availableQuestions =
+    quiz?.questions || [];
 
   const maximumQuestions =
-    filteredQuestions.length || 1;
+    availableQuestions.length;
 
-  const questionOptions = useMemo(
-    () =>
-      getQuestionOptions(
-        maximumQuestions,
-      ),
-    [maximumQuestions],
-  );
+  const difficultyCounts =
+    useMemo(() => {
+      return {
+        Easy:
+          availableQuestions.filter(
+            (question) =>
+              question.difficulty ===
+              "Easy",
+          ).length,
+
+        Medium:
+          availableQuestions.filter(
+            (question) =>
+              question.difficulty ===
+              "Medium",
+          ).length,
+
+        Hard:
+          availableQuestions.filter(
+            (question) =>
+              question.difficulty ===
+              "Hard",
+          ).length,
+      };
+    }, [availableQuestions]);
+
+  const filteredQuestionCount =
+    difficulty === "Mixed"
+      ? maximumQuestions
+      : difficultyCounts[
+          difficulty
+        ] || 0;
+
+  const maximumSelectable =
+    Math.max(
+      filteredQuestionCount,
+      1,
+    );
+
+  const questionCountOptions =
+    useMemo(() => {
+      const baseOptions = [
+        5,
+        10,
+        15,
+        20,
+      ].filter(
+        (value) =>
+          value <
+          maximumSelectable,
+      );
+
+      return Array.from(
+        new Set([
+          ...baseOptions,
+          maximumSelectable,
+        ]),
+      ).sort(
+        (first, second) =>
+          first - second,
+      );
+    }, [maximumSelectable]);
 
   useEffect(() => {
-    if (!open || !quiz) {
+    if (!open) {
       return;
     }
 
-    const savedSettings =
-      getQuizSettings();
+    setDifficulty("Mixed");
 
-    const selectedDifficulty =
-      savedSettings.difficulty ||
-      "Mixed";
-
-    const availableQuestions =
-      selectedDifficulty === "Mixed"
-        ? quiz.questions
-        : quiz.questions.filter(
-            (question) =>
-              question.difficulty ===
-              selectedDifficulty,
-          );
-
-    setSettings({
-      ...savedSettings,
-
-      difficulty:
-        selectedDifficulty,
-
-      questionCount: Math.min(
-        savedSettings.questionCount,
-        availableQuestions.length || 1,
+    setQuestionCount(
+      Math.min(
+        5,
+        Math.max(
+          maximumQuestions,
+          1,
+        ),
       ),
-    });
-  }, [open, quiz]);
+    );
+
+    setTimePerQuestion(15);
+    setShuffleQuestions(true);
+    setShuffleOptions(true);
+  }, [
+    maximumQuestions,
+    open,
+    quiz?.category,
+  ]);
+
+  useEffect(() => {
+    setQuestionCount(
+      (currentValue) =>
+        Math.min(
+          Math.max(
+            currentValue,
+            1,
+          ),
+          maximumSelectable,
+        ),
+    );
+  }, [maximumSelectable]);
 
   useEffect(() => {
     if (!open) {
       return undefined;
     }
 
-    const handleEscape = (
+    const handleKeyDown = (
       event,
     ) => {
-      if (event.key === "Escape") {
+      if (
+        event.key ===
+        "Escape"
+      ) {
         onClose();
       }
     };
 
-    document.addEventListener(
+    window.addEventListener(
       "keydown",
-      handleEscape,
+      handleKeyDown,
     );
 
     document.body.style.overflow =
       "hidden";
 
     return () => {
-      document.removeEventListener(
+      window.removeEventListener(
         "keydown",
-        handleEscape,
+        handleKeyDown,
       );
 
       document.body.style.overflow =
         "";
     };
-  }, [open, onClose]);
+  }, [onClose, open]);
 
-  useEffect(() => {
-    if (
-      settings.questionCount >
-      maximumQuestions
-    ) {
-      setSettings((previous) => ({
-        ...previous,
-
-        questionCount:
-          maximumQuestions,
-      }));
-    }
-  }, [
-    maximumQuestions,
-    settings.questionCount,
-  ]);
-
-  const handleSettingChange = (
-    name,
-    value,
-  ) => {
-    setSettings((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-  };
-
-  const handleDifficultyChange = (
-    difficulty,
-  ) => {
-    const availableQuestions =
-      difficulty === "Mixed"
-        ? quiz.questions
-        : quiz.questions.filter(
-            (question) =>
-              question.difficulty ===
-              difficulty,
-          );
-
-    setSettings((previous) => ({
-      ...previous,
-
-      difficulty,
-
-      questionCount: Math.min(
-        previous.questionCount,
-        availableQuestions.length || 1,
+  const estimatedMinutes =
+    Math.max(
+      1,
+      Math.ceil(
+        (questionCount *
+          timePerQuestion) /
+          60,
       ),
-    }));
-  };
+    );
 
-  const handleStartQuiz = () => {
-    if (!quiz) {
+  const handleStart = () => {
+    if (
+      !quiz ||
+      filteredQuestionCount ===
+        0
+    ) {
       return;
     }
 
-    const finalSettings = {
-      ...settings,
+    if (
+      typeof onStart ===
+      "function"
+    ) {
+      onStart({
+        quiz,
 
-      questionCount: Math.min(
-        Number(
-          settings.questionCount,
-        ),
-        maximumQuestions,
-      ),
-
-      timePerQuestion: Number(
-        settings.timePerQuestion,
-      ),
-    };
-
-    saveQuizSettings(finalSettings);
-
-    onStart({
-      quiz,
-      settings: finalSettings,
-    });
+        settings: {
+          difficulty,
+          questionCount:
+            Math.min(
+              questionCount,
+              filteredQuestionCount,
+            ),
+          timePerQuestion,
+          shuffleQuestions,
+          shuffleOptions,
+        },
+      });
+    }
   };
 
   return (
@@ -246,360 +295,376 @@ function QuizSetupModal({
           exit={{
             opacity: 0,
           }}
-          onMouseDown={onClose}
-          className="
-            fixed
-            inset-0
-            z-[100]
-            flex
-            items-center
-            justify-center
-            bg-slate-950/75
-            px-4
-            py-8
-            backdrop-blur-md
-          "
+          onClick={onClose}
+          className="fixed inset-0 z-[130] flex items-center justify-center overflow-y-auto bg-black/80 px-4 py-8 backdrop-blur-lg sm:px-6"
         >
           <motion.div
             initial={{
               opacity: 0,
-              scale: 0.92,
-              y: 25,
+              y: 30,
+              scale: 0.94,
             }}
             animate={{
               opacity: 1,
-              scale: 1,
               y: 0,
+              scale: 1,
             }}
             exit={{
               opacity: 0,
-              scale: 0.92,
-              y: 25,
+              y: 24,
+              scale: 0.96,
             }}
             transition={{
-              duration: 0.25,
+              type: "spring",
+              stiffness: 180,
+              damping: 22,
             }}
-            onMouseDown={(
-              event,
-            ) =>
+            onClick={(event) =>
               event.stopPropagation()
             }
-            className="
-              max-h-[90vh]
-              w-full
-              max-w-2xl
-              overflow-y-auto
-              rounded-[2rem]
-              border
-              border-slate-200
-              bg-white
-              p-6
-              text-slate-900
-              shadow-2xl
-              dark:border-white/10
-              dark:bg-slate-900
-              dark:text-white
-              sm:p-8
-            "
+            className="terminal-panel relative my-auto w-full max-w-4xl overflow-hidden rounded-2xl"
           >
+            <div className="noise-layer" />
+            <div className="scan-line" />
+
             {/* Header */}
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <p
-                  className="
-                    text-xs
-                    font-bold
-                    uppercase
-                    tracking-[0.2em]
-                    text-cyan-600
-                    dark:text-cyan-400
-                  "
-                >
-                  Configure your challenge
-                </p>
+            <div className="relative flex items-center justify-between border-b border-[#8dfb56]/15 px-5 py-4">
+              <div className="flex items-center gap-4">
+                <div className="flex gap-2">
+                  <span className="h-3 w-3 rounded-full bg-[#ff675f]" />
+                  <span className="h-3 w-3 rounded-full bg-[#ffbd45]" />
+                  <span className="h-3 w-3 rounded-full bg-[#38d890]" />
+                </div>
 
-                <h2 className="mt-2 text-3xl font-black">
-                  {quiz.category} Quiz
-                </h2>
+                <span className="hidden h-5 w-px bg-white/10 sm:block" />
 
-                <p
-                  className="
-                    mt-2
-                    text-sm
-                    leading-6
-                    text-slate-500
-                    dark:text-slate-400
-                  "
-                >
-                  Choose difficulty, question
-                  count, timer and randomization
-                  settings.
-                </p>
+                <div className="flex items-center gap-2 font-terminal text-xs font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+                  <FaTerminal />
+
+                  quiz_configurator.exe
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close quiz setup"
-                className="
-                  flex
-                  h-11
-                  w-11
-                  shrink-0
-                  items-center
-                  justify-center
-                  rounded-xl
-                  border
-                  border-slate-200
-                  bg-slate-100
-                  text-slate-600
-                  transition
-                  hover:bg-slate-200
-                  dark:border-white/10
-                  dark:bg-white/5
-                  dark:text-slate-300
-                  dark:hover:bg-white/10
-                "
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-400 transition hover:border-[#ff675f]/30 hover:text-[#ff817a]"
               >
                 <FaTimes />
               </button>
             </div>
 
-            {/* Difficulty */}
-            <SettingSection
-              icon={FaBolt}
-              title="Difficulty level"
-              description="Select the level of questions you want to answer."
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                {difficultyOptions.map(
-                  (option) => (
-                    <DifficultyButton
-                      key={option.value}
-                      option={option}
-                      active={
-                        settings.difficulty ===
-                        option.value
-                      }
-                      onClick={() =>
-                        handleDifficultyChange(
-                          option.value,
-                        )
-                      }
-                    />
-                  ),
-                )}
+            <div className="relative p-5 sm:p-7">
+              {/* Intro */}
+              <div className="flex flex-col gap-5 border-b border-white/10 pb-6 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#8dfb56]/25 bg-[#8dfb56]/8 text-xl text-[#8dfb56]">
+                    <FaCode />
+                  </div>
+
+                  <div>
+                    <p className="font-terminal text-xs font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+                      &gt; selected_module
+                    </p>
+
+                    <h2 className="mt-2 text-3xl font-black text-white">
+                      {quiz.category}
+                    </h2>
+
+                    <p className="mt-2 max-w-xl text-sm leading-7 text-slate-400">
+                      Configure the challenge
+                      parameters before launching
+                      your quiz session.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3">
+                  <p className="font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-600">
+                    questions_available
+                  </p>
+
+                  <p className="mt-2 font-terminal text-2xl font-black text-[#65d8ff]">
+                    {
+                      maximumQuestions
+                    }
+                  </p>
+                </div>
               </div>
-            </SettingSection>
 
-            {/* Question count */}
-            <SettingSection
-              icon={
-                FaQuestionCircle
-              }
-              title="Number of questions"
-              description={`${maximumQuestions} ${settings.difficulty.toLowerCase()} question${
-                maximumQuestions === 1
-                  ? ""
-                  : "s"
-              } available.`}
-            >
-              <div className="grid grid-cols-3 gap-3">
-                {questionOptions.map(
-                  (count) => (
-                    <SelectionButton
-                      key={count}
-                      active={
-                        settings.questionCount ===
-                        count
-                      }
-                      onClick={() =>
-                        handleSettingChange(
-                          "questionCount",
-                          count,
-                        )
-                      }
-                    >
-                      {count}
-                    </SelectionButton>
-                  ),
-                )}
+              {/* Difficulty */}
+              <SetupSection
+                icon={FaSlidersH}
+                command="difficulty_mode"
+                title="Select difficulty"
+              >
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {difficultyOptions.map(
+                    (option) => {
+                      const Icon =
+                        option.icon;
+
+                      const selected =
+                        difficulty ===
+                        option.value;
+
+                      const available =
+                        option.value ===
+                          "Mixed" ||
+                        difficultyCounts[
+                          option.value
+                        ] > 0;
+
+                      return (
+                        <motion.button
+                          key={
+                            option.value
+                          }
+                          type="button"
+                          disabled={
+                            !available
+                          }
+                          onClick={() =>
+                            setDifficulty(
+                              option.value,
+                            )
+                          }
+                          whileHover={
+                            available
+                              ? {
+                                  y: -3,
+                                }
+                              : undefined
+                          }
+                          whileTap={
+                            available
+                              ? {
+                                  scale: 0.98,
+                                }
+                              : undefined
+                          }
+                          className={`relative rounded-xl border p-4 text-left transition ${
+                            selected
+                              ? "border-[#8dfb56]/45 bg-[#8dfb56]/8"
+                              : "border-white/10 bg-white/[0.025] hover:border-white/20"
+                          } ${
+                            available
+                              ? ""
+                              : "cursor-not-allowed opacity-30"
+                          }`}
+                        >
+                          {selected && (
+                            <div className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-md bg-[#8dfb56] text-[10px] text-[#091206]">
+                              <FaCheck />
+                            </div>
+                          )}
+
+                          <Icon
+                            style={{
+                              color:
+                                option.accent,
+                            }}
+                          />
+
+                          <p className="mt-4 font-terminal text-sm font-black text-white">
+                            {
+                              option.label
+                            }
+                          </p>
+
+                          <p className="mt-2 text-xs leading-5 text-slate-500">
+                            {
+                              option.description
+                            }
+                          </p>
+
+                          <p
+                            className="mt-3 font-terminal text-[9px] font-black uppercase tracking-[0.1em]"
+                            style={{
+                              color:
+                                option.accent,
+                            }}
+                          >
+                            {option.value ===
+                            "Mixed"
+                              ? maximumQuestions
+                              : difficultyCounts[
+                                  option
+                                    .value
+                                ]}{" "}
+                            available
+                          </p>
+                        </motion.button>
+                      );
+                    },
+                  )}
+                </div>
+              </SetupSection>
+
+              {/* Question count and timer */}
+              <div className="grid gap-6 lg:grid-cols-2">
+                <SetupSection
+                  icon={FaLayerGroup}
+                  command="question_limit"
+                  title="Question count"
+                >
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                    {questionCountOptions.map(
+                      (value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() =>
+                            setQuestionCount(
+                              value,
+                            )
+                          }
+                          className={`rounded-xl border px-3 py-4 font-terminal text-sm font-black transition ${
+                            questionCount ===
+                            value
+                              ? "border-[#65d8ff]/40 bg-[#65d8ff]/10 text-[#65d8ff]"
+                              : "border-white/10 bg-white/[0.025] text-slate-400 hover:border-[#65d8ff]/20 hover:text-[#65d8ff]"
+                          }`}
+                        >
+                          {value}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </SetupSection>
+
+                <SetupSection
+                  icon={FaClock}
+                  command="timer_limit"
+                  title="Time per question"
+                >
+                  <div className="grid grid-cols-3 gap-3">
+                    {timerOptions.map(
+                      (value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() =>
+                            setTimePerQuestion(
+                              value,
+                            )
+                          }
+                          className={`rounded-xl border px-3 py-4 font-terminal text-sm font-black transition ${
+                            timePerQuestion ===
+                            value
+                              ? "border-[#ffbd59]/40 bg-[#ffbd59]/10 text-[#ffbd59]"
+                              : "border-white/10 bg-white/[0.025] text-slate-400 hover:border-[#ffbd59]/20 hover:text-[#ffbd59]"
+                          }`}
+                        >
+                          {value}s
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </SetupSection>
               </div>
-            </SettingSection>
 
-            {/* Timer */}
-            <SettingSection
-              icon={FaClock}
-              title="Time per question"
-              description="Choose how many seconds you have for each question."
-            >
-              <div className="grid grid-cols-3 gap-3">
-                {[10, 15, 30].map(
-                  (time) => (
-                    <SelectionButton
-                      key={time}
-                      active={
-                        settings.timePerQuestion ===
-                        time
-                      }
-                      onClick={() =>
-                        handleSettingChange(
-                          "timePerQuestion",
-                          time,
-                        )
-                      }
-                    >
-                      {time}s
-                    </SelectionButton>
-                  ),
-                )}
+              {/* Randomization */}
+              <SetupSection
+                icon={FaRandom}
+                command="randomization"
+                title="Shuffle configuration"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <ToggleSetting
+                    icon={FaRandom}
+                    label="Shuffle questions"
+                    description="Randomize the order of questions for every attempt."
+                    enabled={
+                      shuffleQuestions
+                    }
+                    onToggle={() =>
+                      setShuffleQuestions(
+                        (previous) =>
+                          !previous,
+                      )
+                    }
+                  />
+
+                  <ToggleSetting
+                    icon={FaCog}
+                    label="Shuffle answer options"
+                    description="Randomize the answer choices inside each question."
+                    enabled={
+                      shuffleOptions
+                    }
+                    onToggle={() =>
+                      setShuffleOptions(
+                        (previous) =>
+                          !previous,
+                      )
+                    }
+                  />
+                </div>
+              </SetupSection>
+
+              {/* Summary */}
+              <div className="mt-7 rounded-xl border border-[#8dfb56]/20 bg-[#8dfb56]/5 p-5">
+                <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <p className="font-terminal text-[10px] font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+                      &gt; session_summary
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      <SummaryChip
+                        label="Difficulty"
+                        value={
+                          difficulty
+                        }
+                      />
+
+                      <SummaryChip
+                        label="Questions"
+                        value={
+                          questionCount
+                        }
+                      />
+
+                      <SummaryChip
+                        label="Timer"
+                        value={`${timePerQuestion}s`}
+                      />
+
+                      <SummaryChip
+                        label="Estimated"
+                        value={`${estimatedMinutes} min`}
+                      />
+                    </div>
+                  </div>
+
+                  <motion.button
+                    type="button"
+                    disabled={
+                      filteredQuestionCount ===
+                      0
+                    }
+                    onClick={
+                      handleStart
+                    }
+                    whileHover={{
+                      y: -3,
+                      scale: 1.01,
+                    }}
+                    whileTap={{
+                      scale: 0.98,
+                    }}
+                    className="group flex min-w-56 items-center justify-center gap-3 rounded-xl border border-[#8dfb56]/45 bg-[#8dfb56] px-6 py-4 font-terminal text-sm font-black uppercase tracking-[0.08em] text-[#091206] shadow-[0_12px_40px_rgba(141,251,86,0.2)] disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <FaPlay />
+
+                    Launch quiz
+
+                    <FaBolt className="transition group-hover:rotate-12" />
+                  </motion.button>
+                </div>
               </div>
-            </SettingSection>
-
-            {/* Randomization */}
-            <SettingSection
-              icon={FaRandom}
-              title="Randomization"
-              description="Change the order each time you play."
-            >
-              <div className="space-y-3">
-                <ToggleSetting
-                  label="Shuffle questions"
-                  description="Display questions in a random order."
-                  checked={
-                    settings.shuffleQuestions
-                  }
-                  onChange={() =>
-                    handleSettingChange(
-                      "shuffleQuestions",
-                      !settings.shuffleQuestions,
-                    )
-                  }
-                />
-
-                <ToggleSetting
-                  label="Shuffle answer options"
-                  description="Display answer choices in a random order."
-                  checked={
-                    settings.shuffleOptions
-                  }
-                  onChange={() =>
-                    handleSettingChange(
-                      "shuffleOptions",
-                      !settings.shuffleOptions,
-                    )
-                  }
-                />
-              </div>
-            </SettingSection>
-
-            {/* Summary */}
-            <div
-              className="
-                mt-6
-                rounded-2xl
-                border
-                border-cyan-200
-                bg-cyan-50
-                p-4
-                dark:border-cyan-500/20
-                dark:bg-cyan-500/10
-              "
-            >
-              <p
-                className="
-                  text-sm
-                  font-bold
-                  text-cyan-800
-                  dark:text-cyan-300
-                "
-              >
-                Quiz summary
-              </p>
-
-              <p
-                className="
-                  mt-2
-                  text-sm
-                  leading-6
-                  text-cyan-700
-                  dark:text-cyan-200
-                "
-              >
-                {
-                  settings.questionCount
-                }{" "}
-                {settings.difficulty.toLowerCase()}{" "}
-                question
-                {settings.questionCount === 1
-                  ? ""
-                  : "s"}{" "}
-                with{" "}
-                {
-                  settings.timePerQuestion
-                }{" "}
-                seconds for each question.
-              </p>
-            </div>
-
-            {/* Buttons */}
-            <div className="mt-7 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="
-                  rounded-xl
-                  border
-                  border-slate-200
-                  bg-slate-100
-                  px-5
-                  py-3.5
-                  font-bold
-                  text-slate-700
-                  transition
-                  hover:bg-slate-200
-                  dark:border-white/10
-                  dark:bg-white/5
-                  dark:text-white
-                  dark:hover:bg-white/10
-                "
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={
-                  handleStartQuiz
-                }
-                disabled={
-                  filteredQuestions.length === 0
-                }
-                className="
-                  flex
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-xl
-                  bg-gradient-to-r
-                  from-cyan-500
-                  to-blue-600
-                  px-5
-                  py-3.5
-                  font-bold
-                  text-white
-                  shadow-lg
-                  shadow-cyan-500/20
-                  transition
-                  hover:-translate-y-0.5
-                  disabled:cursor-not-allowed
-                  disabled:opacity-40
-                "
-              >
-                <FaPlay />
-
-                Start quiz
-              </button>
             </div>
           </motion.div>
         </motion.div>
@@ -608,57 +673,27 @@ function QuizSetupModal({
   );
 }
 
-function SettingSection({
+function SetupSection({
   icon: Icon,
+  command,
   title,
-  description,
   children,
 }) {
   return (
-    <section
-      className="
-        mt-7
-        border-t
-        border-slate-200
-        pt-6
-        dark:border-white/10
-      "
-    >
-      <div className="mb-4 flex items-start gap-3">
-        <div
-          className="
-            flex
-            h-10
-            w-10
-            shrink-0
-            items-center
-            justify-center
-            rounded-xl
-            bg-cyan-100
-            text-cyan-600
-            dark:bg-cyan-500/10
-            dark:text-cyan-400
-          "
-        >
+    <section className="mt-7">
+      <div className="mb-4 flex items-center gap-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.035] text-[#8dfb56]">
           <Icon />
         </div>
 
         <div>
-          <h3 className="font-black">
+          <p className="font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-600">
+            &gt; {command}
+          </p>
+
+          <h3 className="mt-1 text-base font-black text-white">
             {title}
           </h3>
-
-          <p
-            className="
-              mt-1
-              text-sm
-              leading-5
-              text-slate-500
-              dark:text-slate-400
-            "
-          >
-            {description}
-          </p>
         </div>
       </div>
 
@@ -667,229 +702,91 @@ function SettingSection({
   );
 }
 
-function DifficultyButton({
-  option,
-  active,
-  onClick,
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`
-        rounded-2xl
-        border
-        p-4
-        text-left
-        transition-all
-        duration-200
-
-        ${
-          active
-            ? `
-              border-cyan-500
-              bg-cyan-50
-              shadow-lg
-              shadow-cyan-500/10
-              dark:bg-cyan-500/10
-            `
-            : `
-              border-slate-200
-              bg-slate-50
-              hover:border-cyan-300
-              dark:border-white/10
-              dark:bg-white/5
-              dark:hover:border-cyan-500/40
-            `
-        }
-      `}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <p
-          className={`font-black ${
-            active
-              ? "text-cyan-700 dark:text-cyan-300"
-              : "text-slate-900 dark:text-white"
-          }`}
-        >
-          {option.label}
-        </p>
-
-        <span
-          className={`h-4 w-4 rounded-full border-4 ${
-            active
-              ? "border-cyan-500 bg-white dark:bg-slate-900"
-              : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"
-          }`}
-        />
-      </div>
-
-      <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-        {option.description}
-      </p>
-    </button>
-  );
-}
-
-function SelectionButton({
-  active,
-  onClick,
-  children,
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`
-        rounded-xl
-        border
-        px-4
-        py-3
-        font-black
-        transition
-
-        ${
-          active
-            ? `
-              border-cyan-500
-              bg-cyan-500
-              text-white
-              shadow-lg
-              shadow-cyan-500/20
-            `
-            : `
-              border-slate-200
-              bg-slate-50
-              text-slate-700
-              hover:border-cyan-400
-              dark:border-white/10
-              dark:bg-white/5
-              dark:text-slate-200
-              dark:hover:border-cyan-500/50
-            `
-        }
-      `}
-    >
-      {children}
-    </button>
-  );
-}
-
 function ToggleSetting({
+  icon: Icon,
   label,
   description,
-  checked,
-  onChange,
+  enabled,
+  onToggle,
 }) {
   return (
     <button
       type="button"
-      onClick={onChange}
-      className="
-        flex
-        w-full
-        items-center
-        justify-between
-        gap-4
-        rounded-2xl
-        border
-        border-slate-200
-        bg-slate-50
-        p-4
-        text-left
-        transition
-        hover:border-cyan-300
-        dark:border-white/10
-        dark:bg-white/5
-        dark:hover:border-cyan-500/40
-      "
+      onClick={onToggle}
+      className={`flex items-center justify-between gap-4 rounded-xl border p-4 text-left transition ${
+        enabled
+          ? "border-[#8dfb56]/30 bg-[#8dfb56]/7"
+          : "border-white/10 bg-white/[0.025]"
+      }`}
     >
-      <div>
-        <p className="font-bold">
-          {label}
-        </p>
+      <div className="flex items-start gap-3">
+        <Icon
+          className={
+            enabled
+              ? "mt-1 text-[#8dfb56]"
+              : "mt-1 text-slate-600"
+          }
+        />
 
-        <p
-          className="
-            mt-1
-            text-xs
-            leading-5
-            text-slate-500
-            dark:text-slate-400
-          "
-        >
-          {description}
-        </p>
+        <div>
+          <p
+            className={`font-terminal text-xs font-black ${
+              enabled
+                ? "text-white"
+                : "text-slate-400"
+            }`}
+          >
+            {label}
+          </p>
+
+          <p className="mt-2 text-xs leading-5 text-slate-600">
+            {description}
+          </p>
+        </div>
       </div>
 
-      <span
-        className={`
-          relative
-          h-7
-          w-12
-          shrink-0
-          rounded-full
-          transition
-
-          ${
-            checked
-              ? "bg-cyan-500"
-              : "bg-slate-300 dark:bg-slate-700"
-          }
-        `}
+      <div
+        className={`relative h-7 w-12 shrink-0 rounded-full border transition ${
+          enabled
+            ? "border-[#8dfb56]/40 bg-[#8dfb56]/20"
+            : "border-white/10 bg-white/5"
+        }`}
       >
-        <span
-          className={`
-            absolute
-            top-1
-            h-5
-            w-5
-            rounded-full
-            bg-white
-            shadow
-            transition-all
-            duration-200
-
-            ${
-              checked
-                ? "left-6"
-                : "left-1"
-            }
-          `}
+        <motion.span
+          animate={{
+            x: enabled ? 22 : 3,
+          }}
+          transition={{
+            type: "spring",
+            stiffness: 450,
+            damping: 28,
+          }}
+          className={`absolute top-1 h-5 w-5 rounded-full ${
+            enabled
+              ? "bg-[#8dfb56]"
+              : "bg-slate-600"
+          }`}
         />
-      </span>
+      </div>
     </button>
   );
 }
 
-function getQuestionOptions(
-  maximumQuestions,
-) {
-  if (maximumQuestions <= 3) {
-    return Array.from(
-      {
-        length:
-          maximumQuestions,
-      },
-      (_, index) => index + 1,
-    );
-  }
+function SummaryChip({
+  label,
+  value,
+}) {
+  return (
+    <div className="rounded-lg border border-[#8dfb56]/15 bg-black/20 px-3 py-2">
+      <p className="font-terminal text-[8px] font-black uppercase tracking-[0.1em] text-slate-600">
+        {label}
+      </p>
 
-  const availableOptions = [
-    3,
-    5,
-    10,
-    maximumQuestions,
-  ];
-
-  return [
-    ...new Set(
-      availableOptions.filter(
-        (value) =>
-          value <= maximumQuestions,
-      ),
-    ),
-  ].slice(0, 3);
+      <p className="mt-1 font-terminal text-xs font-black text-[#8dfb56]">
+        {value}
+      </p>
+    </div>
+  );
 }
 
 export default QuizSetupModal;

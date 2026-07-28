@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -15,15 +16,22 @@ import {
 import {
   FaArrowLeft,
   FaArrowRight,
+  FaBolt,
   FaCheck,
   FaClock,
+  FaCode,
+  FaFire,
   FaHome,
+  FaMedal,
   FaRedo,
+  FaStar,
+  FaTerminal,
   FaTimes,
   FaTrophy,
 } from "react-icons/fa";
 
 import AnswerReview from "../components/quiz/AnswerReview";
+import LevelUpOverlay from "../components/profile/LevelUpOverlay";
 
 import {
   prepareQuizQuestions,
@@ -33,27 +41,51 @@ import {
   saveQuizAttempt,
 } from "../utils/quizStorage";
 
+import {
+  addBonusXp,
+  getProfile,
+  updateProfileAfterQuiz,
+} from "../utils/profileStorage";
+
+import {
+  checkAchievements,
+} from "../utils/achievementStorage";
+
+import {
+  completeDailyChallenge,
+} from "../utils/dailyChallengeStorage";
+
 const DEFAULT_QUESTION_TIME = 15;
+
+const achievementIcons = {
+  trophy: FaTrophy,
+  medal: FaMedal,
+  star: FaStar,
+  bolt: FaBolt,
+  fire: FaFire,
+};
 
 function Quiz({
   quiz,
   settings,
+  quizMode = "normal",
   goHome,
 }) {
   const questionTime =
     Number(
       settings?.timePerQuestion,
-    ) ||
-    DEFAULT_QUESTION_TIME;
+    ) || DEFAULT_QUESTION_TIME;
 
+  const selectedDifficulty =
+    settings?.difficulty || "Mixed";
 
-const [questions, setQuestions] =
-  useState(() =>
-    prepareQuizQuestions(
-      quiz?.questions || [],
-      settings,
-    ),
-  );
+  const [questions, setQuestions] =
+    useState(() =>
+      prepareQuizQuestions(
+        quiz?.questions || [],
+        settings,
+      ),
+    );
 
   const [
     currentQuestionIndex,
@@ -71,8 +103,8 @@ const [questions, setQuestions] =
   const [score, setScore] =
     useState(0);
 
-const [timeLeft, setTimeLeft] =
-  useState(questionTime);
+  const [timeLeft, setTimeLeft] =
+    useState(questionTime);
 
   const [isAnswered, setIsAnswered] =
     useState(false);
@@ -86,126 +118,107 @@ const [timeLeft, setTimeLeft] =
   const [showReview, setShowReview] =
     useState(false);
 
+  const [earnedXp, setEarnedXp] =
+    useState(0);
+
+  const [
+    dailyBonusXp,
+    setDailyBonusXp,
+  ] = useState(0);
+
+  const [
+    newlyUnlockedAchievements,
+    setNewlyUnlockedAchievements,
+  ] = useState([]);
+
+  const [
+    updatedPlayerProfile,
+    setUpdatedPlayerProfile,
+  ] = useState(null);
+
+  const [
+    previousPlayerLevel,
+    setPreviousPlayerLevel,
+  ] = useState(null);
+
+  const [
+    levelUpOpen,
+    setLevelUpOpen,
+  ] = useState(false);
+
+  const resultSavedRef =
+    useRef(false);
+
   const totalQuestions =
     questions.length;
 
   const currentQuestion =
-    questions[currentQuestionIndex];
+    questions[
+      currentQuestionIndex
+    ];
 
   const progress =
     totalQuestions > 0
-      ? ((currentQuestionIndex + 1) /
+      ? ((currentQuestionIndex +
+          1) /
           totalQuestions) *
         100
       : 0;
 
-const storageKey = useMemo(() => {
-  const categoryKey = quiz.category
-    .toLowerCase()
-    .replaceAll(" ", "-");
+  const storageKey =
+    useMemo(() => {
+      const categoryKey =
+        String(
+          quiz?.category ||
+            "quiz",
+        )
+          .toLowerCase()
+          .replaceAll(
+            " ",
+            "-",
+          );
 
-  const difficultyKey = (
-    settings?.difficulty || "Mixed"
-  )
-    .toLowerCase()
-    .replaceAll(" ", "-");
+      const difficultyKey =
+        String(
+          selectedDifficulty,
+        )
+          .toLowerCase()
+          .replaceAll(
+            " ",
+            "-",
+          );
 
-  return `quiz-high-score-${categoryKey}-${difficultyKey}`;
-}, [
-  quiz.category,
-  settings?.difficulty,
-]);
+      return `quiz-best-${categoryKey}-${difficultyKey}-${quizMode}`;
+    }, [
+      quiz?.category,
+      quizMode,
+      selectedDifficulty,
+    ]);
 
   useEffect(() => {
-    const savedScore = Number(
-      localStorage.getItem(
-        storageKey,
-      ) || 0,
-    );
-
-    setBestScore(savedScore);
-  }, [storageKey]);
-
-  const finishQuiz = useCallback(
-    (finalScore) => {
-      setIsFinished(true);
-
-      const percentage =
-        totalQuestions > 0
-          ? Math.round(
-              (finalScore /
-                totalQuestions) *
-                100,
-            )
-          : 0;
-
-saveQuizAttempt({
-  category: quiz.category,
-
-  difficulty:
-    settings?.difficulty || "Mixed",
-
-  score: finalScore,
-  totalQuestions,
-  percentage,
-});
-
-      const previousBest = Number(
+    const savedScore =
+      Number(
         localStorage.getItem(
           storageKey,
         ) || 0,
       );
 
-      if (
-        finalScore > previousBest
-      ) {
-        localStorage.setItem(
-          storageKey,
-          String(finalScore),
-        );
+    setBestScore(
+      savedScore,
+    );
+  }, [storageKey]);
 
-        setBestScore(finalScore);
-      } else {
-        setBestScore(previousBest);
-      }
-    },
-  [
-    quiz.category,
-    settings?.difficulty,
-    storageKey,
-    totalQuestions,
-  ],
-  );
-
-const moveToNextQuestion =
-  useCallback(() => {
-    if (
-      currentQuestionIndex <
-      totalQuestions - 1
-    ) {
-      setCurrentQuestionIndex(
-        (previous) =>
-          previous + 1,
-      );
-
-      setSelectedAnswer(null);
-      setIsAnswered(false);
-      setTimeLeft(questionTime);
-    } else {
-      finishQuiz(score);
-    }
-  }, [
-    currentQuestionIndex,
-    finishQuiz,
-    questionTime,
-    score,
-    totalQuestions,
-  ]);
-
-  const saveCurrentAnswer =
+  const saveAnswerRecord =
     useCallback(
       (answerValue) => {
+        if (!currentQuestion) {
+          return;
+        }
+
         const answerRecord = {
+          questionId:
+            currentQuestion.id,
+
           question:
             currentQuestion.question,
 
@@ -220,53 +233,266 @@ const moveToNextQuestion =
             currentQuestion.answer,
         };
 
-        setAnswers((previous) => {
-          const existingIndex =
-            previous.findIndex(
-              (item) =>
-                item.question ===
-                currentQuestion.question,
-            );
+        setAnswers(
+          (previous) => {
+            const existingIndex =
+              previous.findIndex(
+                (item) =>
+                  item.questionId ===
+                  currentQuestion.id,
+              );
 
-          if (
-            existingIndex !== -1
-          ) {
-            const updatedAnswers = [
+            if (
+              existingIndex !==
+              -1
+            ) {
+              const nextAnswers = [
+                ...previous,
+              ];
+
+              nextAnswers[
+                existingIndex
+              ] = answerRecord;
+
+              return nextAnswers;
+            }
+
+            return [
               ...previous,
+              answerRecord,
             ];
-
-            updatedAnswers[
-              existingIndex
-            ] = answerRecord;
-
-            return updatedAnswers;
-          }
-
-          return [
-            ...previous,
-            answerRecord,
-          ];
-        });
+          },
+        );
       },
       [currentQuestion],
+    );
+
+  const finishQuiz =
+    useCallback(
+      (finalScore) => {
+        if (
+          resultSavedRef.current
+        ) {
+          setIsFinished(
+            true,
+          );
+
+          return;
+        }
+
+        resultSavedRef.current =
+          true;
+
+        const percentage =
+          totalQuestions > 0
+            ? Math.round(
+                (finalScore /
+                  totalQuestions) *
+                  100,
+              )
+            : 0;
+
+        saveQuizAttempt({
+          category:
+            quiz.category,
+
+          difficulty:
+            selectedDifficulty,
+
+          score:
+            finalScore,
+
+          totalQuestions,
+
+          percentage,
+
+          mode:
+            quizMode,
+        });
+
+        const profileBeforeQuiz =
+          getProfile();
+
+        setPreviousPlayerLevel(
+          profileBeforeQuiz.level,
+        );
+
+        const profileResult =
+          updateProfileAfterQuiz({
+            percentage,
+
+            difficulty:
+              selectedDifficulty,
+          });
+
+        let updatedProfile =
+          profileResult.updatedProfile;
+
+        const xpReward =
+          profileResult.xpReward;
+
+        let awardedDailyBonus =
+          0;
+
+        if (
+          quizMode === "daily"
+        ) {
+          const challengeResult =
+            completeDailyChallenge({
+              category:
+                quiz.category,
+
+              score:
+                finalScore,
+
+              totalQuestions,
+
+              percentage,
+            });
+
+          if (
+            challengeResult.bonusAwarded
+          ) {
+            awardedDailyBonus =
+              challengeResult.bonusXp;
+
+            updatedProfile =
+              addBonusXp(
+                awardedDailyBonus,
+              );
+          }
+        }
+
+        const {
+          newlyUnlocked,
+        } = checkAchievements(
+          updatedProfile,
+        );
+
+        setEarnedXp(
+          xpReward,
+        );
+
+        setDailyBonusXp(
+          awardedDailyBonus,
+        );
+
+        setUpdatedPlayerProfile(
+          updatedProfile,
+        );
+
+        setNewlyUnlockedAchievements(
+          newlyUnlocked,
+        );
+
+        if (
+          updatedProfile.level >
+          profileBeforeQuiz.level
+        ) {
+          setLevelUpOpen(
+            true,
+          );
+        }
+
+        const previousBest =
+          Number(
+            localStorage.getItem(
+              storageKey,
+            ) || 0,
+          );
+
+        const nextBest =
+          Math.max(
+            previousBest,
+            finalScore,
+          );
+
+        localStorage.setItem(
+          storageKey,
+          String(nextBest),
+        );
+
+        setBestScore(
+          nextBest,
+        );
+
+        setIsFinished(
+          true,
+        );
+      },
+      [
+        quiz.category,
+        quizMode,
+        selectedDifficulty,
+        storageKey,
+        totalQuestions,
+      ],
+    );
+
+  const moveToNextQuestion =
+    useCallback(
+      (finalScore) => {
+        if (
+          currentQuestionIndex <
+          totalQuestions - 1
+        ) {
+          setCurrentQuestionIndex(
+            (previous) =>
+              previous + 1,
+          );
+
+          setSelectedAnswer(
+            null,
+          );
+
+          setIsAnswered(
+            false,
+          );
+
+          setTimeLeft(
+            questionTime,
+          );
+        } else {
+          finishQuiz(
+            finalScore,
+          );
+        }
+      },
+      [
+        currentQuestionIndex,
+        finishQuiz,
+        questionTime,
+        totalQuestions,
+      ],
     );
 
   const handleAnswer = (
     answer,
   ) => {
-    if (isAnswered) {
+    if (
+      isAnswered ||
+      !currentQuestion
+    ) {
       return;
     }
 
-    setSelectedAnswer(answer);
-    setIsAnswered(true);
-
-    saveCurrentAnswer(answer);
-
-    if (
+    const isCorrect =
       answer ===
-      currentQuestion.answer
-    ) {
+      currentQuestion.answer;
+
+    setSelectedAnswer(
+      answer,
+    );
+
+    setIsAnswered(
+      true,
+    );
+
+    saveAnswerRecord(
+      answer,
+    );
+
+    if (isCorrect) {
       setScore(
         (previous) =>
           previous + 1,
@@ -275,7 +501,25 @@ const moveToNextQuestion =
   };
 
   const handleNext = () => {
-    moveToNextQuestion();
+    if (
+      !isAnswered ||
+      !currentQuestion
+    ) {
+      return;
+    }
+
+    const recordedCorrect =
+      answers.filter(
+        (answer) =>
+          answer.isCorrect,
+      ).length;
+
+    moveToNextQuestion(
+      Math.max(
+        score,
+        recordedCorrect,
+      ),
+    );
   };
 
   const handleTimeUp =
@@ -288,15 +532,22 @@ const moveToNextQuestion =
         return;
       }
 
-      setIsAnswered(true);
-      setSelectedAnswer(null);
+      setSelectedAnswer(
+        null,
+      );
 
-      saveCurrentAnswer(null);
+      setIsAnswered(
+        true,
+      );
+
+      saveAnswerRecord(
+        null,
+      );
     }, [
       currentQuestion,
       isAnswered,
       isFinished,
-      saveCurrentAnswer,
+      saveAnswerRecord,
     ]);
 
   useEffect(() => {
@@ -309,17 +560,24 @@ const moveToNextQuestion =
     }
 
     const timerId =
-      window.setTimeout(() => {
-        setTimeLeft(
-          (previous) =>
-            previous - 1,
-        );
-      }, 1000);
+      window.setTimeout(
+        () => {
+          setTimeLeft(
+            (previous) =>
+              Math.max(
+                previous - 1,
+                0,
+              ),
+          );
+        },
+        1000,
+      );
 
-    return () =>
+    return () => {
       window.clearTimeout(
         timerId,
       );
+    };
   }, [
     isAnswered,
     isFinished,
@@ -341,317 +599,225 @@ const moveToNextQuestion =
     timeLeft,
   ]);
 
-const restartQuiz = () => {
-  setQuestions(
-    prepareQuizQuestions(
-      quiz.questions,
-      settings,
-    ),
-  );
+  const restartQuiz = () => {
+    if (
+      quizMode === "daily"
+    ) {
+      return;
+    }
 
-  setCurrentQuestionIndex(0);
-  setSelectedAnswer(null);
-  setAnswers([]);
-  setScore(0);
-  setTimeLeft(questionTime);
-  setIsAnswered(false);
-  setIsFinished(false);
-  setShowReview(false);
-};
+    setQuestions(
+      prepareQuizQuestions(
+        quiz.questions,
+        settings,
+      ),
+    );
+
+    setCurrentQuestionIndex(
+      0,
+    );
+
+    setSelectedAnswer(
+      null,
+    );
+
+    setAnswers([]);
+    setScore(0);
+
+    setTimeLeft(
+      questionTime,
+    );
+
+    setIsAnswered(
+      false,
+    );
+
+    setIsFinished(
+      false,
+    );
+
+    setShowReview(
+      false,
+    );
+
+    setEarnedXp(0);
+
+    setDailyBonusXp(
+      0,
+    );
+
+    setNewlyUnlockedAchievements(
+      [],
+    );
+
+    setUpdatedPlayerProfile(
+      null,
+    );
+
+    setPreviousPlayerLevel(
+      null,
+    );
+
+    setLevelUpOpen(
+      false,
+    );
+
+    resultSavedRef.current =
+      false;
+  };
 
   if (
     !currentQuestion &&
     !isFinished
   ) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-900 dark:bg-slate-950 dark:text-white">
-        <div className="text-center">
-          <h1 className="text-3xl font-black">
-            No questions available
-          </h1>
-
-          <button
-            type="button"
-            onClick={goHome}
-            className="mt-6 rounded-xl bg-cyan-500 px-6 py-3 font-bold text-white"
-          >
-            Return home
-          </button>
-        </div>
-      </div>
+      <EmptyQuizState
+        goHome={goHome}
+      />
     );
   }
 
   if (isFinished) {
-    const percentage =
-      totalQuestions > 0
-        ? Math.round(
-            (score /
-              totalQuestions) *
-              100,
-          )
-        : 0;
-
-    const incorrectAnswers =
-      answers.filter(
-        (answer) =>
-          answer.selectedAnswer &&
-          !answer.isCorrect,
-      ).length;
-
-    const unansweredQuestions =
-      answers.filter(
-        (answer) =>
-          !answer.selectedAnswer,
-      ).length;
-
-    const isNewBest =
-      score > 0 &&
-      score >= bestScore;
-
     return (
-      <div className="relative min-h-screen overflow-hidden bg-slate-50 px-5 py-24 text-slate-900 transition-colors dark:bg-slate-950 dark:text-white">
-        {score > 0 && (
-          <Confetti
-            recycle={false}
-            numberOfPieces={300}
-            gravity={0.15}
-          />
-        )}
-
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute left-1/4 top-1/4 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl dark:bg-cyan-500/10" />
-
-          <div className="absolute bottom-1/4 right-1/4 h-72 w-72 rounded-full bg-violet-400/20 blur-3xl dark:bg-violet-500/10" />
-        </div>
-
-        <div className="relative mx-auto max-w-3xl">
-          <motion.div
-            initial={{
-              opacity: 0,
-              scale: 0.95,
-              y: 25,
-            }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              y: 0,
-            }}
-            className="rounded-[2rem] border border-slate-200 bg-white/90 p-7 text-center shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 sm:p-10"
-          >
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-yellow-400 to-orange-500 text-4xl text-white shadow-xl shadow-orange-500/20">
-              <FaTrophy />
-            </div>
-
-            <p className="mt-7 text-sm font-bold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
-              Quiz completed
-            </p>
-
-            <h1 className="mt-3 text-4xl font-black sm:text-5xl">
-              Great work!
-            </h1>
-
-<p className="mt-4 text-slate-600 dark:text-slate-400">
-  You completed the{" "}
-  <span className="font-bold text-slate-900 dark:text-white">
-    {settings?.difficulty || "Mixed"}
-  </span>{" "}
-  level {quiz.category} quiz.
-</p>
-
-            <div className="mx-auto mt-8 flex h-40 w-40 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-violet-600 p-2 shadow-2xl shadow-cyan-500/20">
-              <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-white dark:bg-slate-900">
-                <span className="text-4xl font-black">
-                  {percentage}%
-                </span>
-
-                <span className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Final score
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <ResultStat
-                label="Correct"
-                value={score}
-                type="correct"
-              />
-
-              <ResultStat
-                label="Incorrect"
-                value={
-                  incorrectAnswers
-                }
-                type="wrong"
-              />
-
-              <ResultStat
-                label="Unanswered"
-                value={
-                  unansweredQuestions
-                }
-                type="unanswered"
-              />
-
-              <ResultStat
-                label="Best score"
-                value={`${bestScore}/${totalQuestions}`}
-              />
-            </div>
-
-            {isNewBest && (
-              <p className="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
-                New personal best
-                achieved!
-              </p>
-            )}
-
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={
-                  restartQuiz
-                }
-                className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3.5 font-bold text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5"
-              >
-                <FaRedo />
-
-                Restart
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setShowReview(
-                    (previous) =>
-                      !previous,
-                  )
-                }
-                className="rounded-xl border border-violet-200 bg-violet-50 px-5 py-3.5 font-bold text-violet-700 transition hover:bg-violet-100 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300"
-              >
-                {showReview
-                  ? "Hide review"
-                  : "Review answers"}
-              </button>
-
-              <button
-                type="button"
-                onClick={goHome}
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-5 py-3.5 font-bold text-slate-700 transition hover:bg-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
-              >
-                <FaHome />
-
-                Home
-              </button>
-            </div>
-          </motion.div>
-
-          <AnimatePresence>
-            {showReview && (
-              <motion.div
-                initial={{
-                  opacity: 0,
-                  y: 25,
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                }}
-                exit={{
-                  opacity: 0,
-                  y: 25,
-                }}
-                className="mt-8 rounded-[2rem] border border-slate-200 bg-white/90 p-6 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 sm:p-8"
-              >
-                <AnswerReview
-                  answers={answers}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+      <QuizResult
+        answers={answers}
+        totalQuestions={
+          totalQuestions
+        }
+        bestScore={bestScore}
+        selectedDifficulty={
+          selectedDifficulty
+        }
+        quiz={quiz}
+        quizMode={quizMode}
+        earnedXp={earnedXp}
+        dailyBonusXp={
+          dailyBonusXp
+        }
+        updatedPlayerProfile={
+          updatedPlayerProfile
+        }
+        newlyUnlockedAchievements={
+          newlyUnlockedAchievements
+        }
+        showReview={
+          showReview
+        }
+        setShowReview={
+          setShowReview
+        }
+        restartQuiz={
+          restartQuiz
+        }
+        goHome={goHome}
+        levelUpOpen={
+          levelUpOpen
+        }
+        setLevelUpOpen={
+          setLevelUpOpen
+        }
+        previousPlayerLevel={
+          previousPlayerLevel
+        }
+      />
     );
   }
 
-  return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-50 px-5 pb-16 pt-24 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-white sm:px-8">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-32 top-0 h-80 w-80 rounded-full bg-cyan-400/20 blur-3xl dark:bg-cyan-500/10" />
+  const timerPercentage =
+    Math.max(
+      0,
+      Math.min(
+        100,
+        (timeLeft /
+          questionTime) *
+          100,
+      ),
+    );
 
-        <div className="absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-violet-400/20 blur-3xl dark:bg-violet-500/10" />
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#050703] px-4 pb-12 pt-20 text-white sm:px-7">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(141,251,86,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(141,251,86,0.025)_1px,transparent_1px)] bg-[size:44px_44px]" />
+
+        <div className="absolute -left-40 top-0 h-[30rem] w-[30rem] rounded-full bg-[#8dfb56]/7 blur-[140px]" />
+
+        <div className="absolute -right-40 bottom-0 h-[30rem] w-[30rem] rounded-full bg-[#65d8ff]/7 blur-[140px]" />
       </div>
 
-      <div className="relative mx-auto max-w-4xl">
-        <div className="mb-8 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={goHome}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:-translate-x-1 dark:border-white/10 dark:bg-white/5 dark:text-white"
-          >
-            <FaArrowLeft />
-          </button>
+      <div className="relative mx-auto max-w-5xl">
+        <QuizTopBar
+          goHome={goHome}
+          quiz={quiz}
+          quizMode={quizMode}
+          selectedDifficulty={
+            selectedDifficulty
+          }
+          timeLeft={timeLeft}
+        />
 
-          <div className="text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
-              {settings?.difficulty || "Mixed"} level
-            </p>
+        <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_auto]">
+          <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+            <div className="flex items-center justify-between gap-4 font-terminal text-[10px] font-black uppercase tracking-[0.12em]">
+              <span className="text-slate-500">
+                question_sequence
+              </span>
 
-            <h1 className="mt-1 text-xl font-black sm:text-2xl">
-              {quiz.category} Quiz
-            </h1>
+              <span className="text-[#8dfb56]">
+                {currentQuestionIndex +
+                  1}
+                /{totalQuestions}
+              </span>
+            </div>
+
+            <div className="mt-3 h-2 overflow-hidden rounded-sm bg-white/5">
+              <motion.div
+                animate={{
+                  width: `${progress}%`,
+                }}
+                transition={{
+                  duration: 0.35,
+                }}
+                className="h-full bg-[#8dfb56]"
+              />
+            </div>
           </div>
 
-          <div
-            className={`flex min-w-20 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-black ${
-              timeLeft <= 5
-                ? "border-red-200 bg-red-50 text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
-                : "border-cyan-200 bg-cyan-50 text-cyan-700 dark:border-cyan-500/20 dark:bg-cyan-500/10 dark:text-cyan-300"
-            }`}
-          >
-            <FaClock />
+          <div className="min-w-52 rounded-xl border border-white/10 bg-white/[0.025] p-4">
+            <div className="flex items-center justify-between font-terminal text-[10px] font-black uppercase tracking-[0.1em]">
+              <span className="text-slate-500">
+                timer_status
+              </span>
 
-            <span>
-              {timeLeft}s
-            </span>
-          </div>
-        </div>
+              <span
+                className={
+                  timeLeft <= 5
+                    ? "text-[#ff817a]"
+                    : "text-[#ffbd59]"
+                }
+              >
+                {timeLeft}s
+              </span>
+            </div>
 
-        <div className="mb-8 rounded-2xl border border-slate-200 bg-white/80 p-5 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
-          <div className="mb-3 flex items-center justify-between text-sm font-semibold">
-            <span className="text-slate-600 dark:text-slate-300">
-              Question{" "}
-              {currentQuestionIndex +
-                1}{" "}
-              of {totalQuestions}
-            </span>
-
-            <span className="text-cyan-600 dark:text-cyan-400">
-              {Math.round(
-                progress,
-              )}
-              %
-            </span>
-          </div>
-
-          <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-            <motion.div
-              animate={{
-                width: `${progress}%`,
-              }}
-              transition={{
-                duration: 0.4,
-              }}
-              className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-600"
-            />
+            <div className="mt-3 h-2 overflow-hidden rounded-sm bg-white/5">
+              <motion.div
+                animate={{
+                  width: `${timerPercentage}%`,
+                }}
+                className={
+                  timeLeft <= 5
+                    ? "h-full bg-[#ff675f]"
+                    : "h-full bg-[#ffbd59]"
+                }
+              />
+            </div>
           </div>
         </div>
 
         <AnimatePresence mode="wait">
-          <motion.div
+          <motion.section
             key={
-              currentQuestionIndex
+              currentQuestion.id
             }
             initial={{
               opacity: 0,
@@ -665,180 +831,888 @@ const restartQuiz = () => {
               opacity: 0,
               x: -35,
             }}
-            className="rounded-[2rem] border border-slate-200 bg-white/90 p-6 shadow-2xl shadow-slate-200/60 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 dark:shadow-none sm:p-9"
+            transition={{
+              duration: 0.3,
+            }}
+            className="terminal-panel relative overflow-hidden rounded-2xl"
           >
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
-              Select one answer
-            </p>
+            <div className="noise-layer" />
+            <div className="scan-line" />
 
-            <h2 className="mt-4 text-2xl font-black leading-relaxed sm:text-3xl">
-              {
-                currentQuestion.question
-              }
-            </h2>
+            <div className="relative flex flex-col gap-4 border-b border-[#8dfb56]/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex gap-2">
+                  <span className="h-3 w-3 rounded-full bg-[#ff675f]" />
+                  <span className="h-3 w-3 rounded-full bg-[#ffbd45]" />
+                  <span className="h-3 w-3 rounded-full bg-[#38d890]" />
+                </div>
 
-            <div className="mt-8 space-y-4">
-              {currentQuestion.options.map(
-                (
-                  option,
-                  index,
-                ) => {
-                  const isSelected =
-                    selectedAnswer ===
-                    option;
+                <span className="h-5 w-px bg-white/10" />
 
-                  const isCorrect =
-                    option ===
-                    currentQuestion.answer;
+                <p className="flex items-center gap-2 font-terminal text-xs font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+                  <FaTerminal />
 
-                  let optionClass =
-                    "border-slate-200 bg-slate-50 text-slate-800 hover:border-cyan-400 hover:bg-cyan-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:hover:border-cyan-500/50 dark:hover:bg-cyan-500/10";
+                  question_
+                  {currentQuestionIndex +
+                    1}
+                  .json
+                </p>
+              </div>
 
-                  if (
-                    isAnswered &&
-                    isCorrect
-                  ) {
-                    optionClass =
-                      "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400";
-                  } else if (
-                    isAnswered &&
-                    isSelected &&
-                    !isCorrect
-                  ) {
-                    optionClass =
-                      "border-red-500 bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400";
-                  }
+              <span className="rounded-lg border border-[#c8a5ff]/20 bg-[#c8a5ff]/7 px-3 py-1.5 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-[#c8a5ff]">
+                {
+                  currentQuestion.difficulty
+                }
+              </span>
+            </div>
 
-                  return (
-                    <button
-                      key={option}
-                      type="button"
+            <div className="relative p-5 sm:p-8">
+              <p className="font-terminal text-[10px] font-black uppercase tracking-[0.15em] text-slate-600">
+                &gt; select_one_answer
+              </p>
+
+              <h1 className="mt-4 text-2xl font-black leading-relaxed text-white sm:text-3xl">
+                {
+                  currentQuestion.question
+                }
+              </h1>
+
+              <div className="mt-8 grid gap-4">
+                {currentQuestion.options.map(
+                  (
+                    option,
+                    index,
+                  ) => (
+                    <AnswerOption
+                      key={`${option}-${index}`}
+                      option={
+                        option
+                      }
+                      index={index}
+                      isAnswered={
+                        isAnswered
+                      }
+                      isSelected={
+                        selectedAnswer ===
+                        option
+                      }
+                      isCorrect={
+                        option ===
+                        currentQuestion.answer
+                      }
                       onClick={() =>
                         handleAnswer(
                           option,
                         )
                       }
-                      disabled={
-                        isAnswered
-                      }
-                      className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left font-semibold transition-all duration-200 sm:p-5 ${optionClass}`}
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-sm font-black shadow-sm dark:bg-slate-800">
-                        {String.fromCharCode(
-                          65 +
-                            index,
-                        )}
-                      </span>
+                    />
+                  ),
+                )}
+              </div>
 
-                      <span className="flex-1">
-                        {option}
-                      </span>
-
-                      {isAnswered &&
-                        isCorrect && (
-                          <FaCheck className="text-emerald-500" />
-                        )}
-
-                      {isAnswered &&
-                        isSelected &&
-                        !isCorrect && (
-                          <FaTimes className="text-red-500" />
-                        )}
-                    </button>
-                  );
-                },
+              {isAnswered && (
+                <AnswerFeedback
+                  selectedAnswer={
+                    selectedAnswer
+                  }
+                  correctAnswer={
+                    currentQuestion.answer
+                  }
+                />
               )}
+
+              <div className="mt-8 flex flex-col gap-5 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-600">
+                    current_score
+                  </p>
+
+                  <p className="mt-2 font-terminal text-2xl font-black text-[#8dfb56]">
+                    {score}/
+                    {totalQuestions}
+                  </p>
+                </div>
+
+                <motion.button
+                  type="button"
+                  onClick={
+                    handleNext
+                  }
+                  disabled={
+                    !isAnswered
+                  }
+                  whileHover={
+                    isAnswered
+                      ? {
+                          y: -2,
+                        }
+                      : undefined
+                  }
+                  whileTap={
+                    isAnswered
+                      ? {
+                          scale: 0.98,
+                        }
+                      : undefined
+                  }
+                  className="group flex items-center justify-center gap-3 rounded-xl border border-[#8dfb56]/40 bg-[#8dfb56] px-6 py-4 font-terminal text-xs font-black uppercase tracking-[0.08em] text-[#091206] shadow-[0_12px_40px_rgba(141,251,86,0.18)] disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  {currentQuestionIndex ===
+                  totalQuestions - 1
+                    ? "Compile result"
+                    : "Next question"}
+
+                  <FaArrowRight className="transition group-hover:translate-x-1" />
+                </motion.button>
+              </div>
             </div>
-
-            {isAnswered && (
-              <motion.div
-                initial={{
-                  opacity: 0,
-                  y: 8,
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                }}
-                className={`mt-6 rounded-2xl p-4 text-sm font-semibold ${
-                  selectedAnswer ===
-                  currentQuestion.answer
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
-                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
-                }`}
-              >
-                {selectedAnswer ===
-                currentQuestion.answer
-                  ? "Correct answer! Well done."
-                  : selectedAnswer
-                    ? `The correct answer is: ${currentQuestion.answer}`
-                    : `Time is over. The correct answer is: ${currentQuestion.answer}`}
-              </motion.div>
-            )}
-
-            <div className="mt-8 flex items-center justify-between gap-4">
-              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-                Current score:{" "}
-                {score}
-              </p>
-
-              <button
-                type="button"
-                onClick={
-                  handleNext
-                }
-                disabled={
-                  !isAnswered
-                }
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3.5 font-bold text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {currentQuestionIndex ===
-                totalQuestions - 1
-                  ? "View result"
-                  : "Next question"}
-
-                <FaArrowRight />
-              </button>
-            </div>
-          </motion.div>
+          </motion.section>
         </AnimatePresence>
       </div>
     </div>
   );
 }
 
-function ResultStat({
-  label,
-  value,
-  type = "default",
+function QuizTopBar({
+  goHome,
+  quiz,
+  quizMode,
+  selectedDifficulty,
+  timeLeft,
 }) {
-  const styles = {
-    default:
-      "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
+  return (
+    <div className="mb-6 flex items-center justify-between gap-4">
+      <motion.button
+        type="button"
+        onClick={goHome}
+        whileHover={{
+          x: -3,
+        }}
+        whileTap={{
+          scale: 0.95,
+        }}
+        aria-label="Return home"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.035] text-slate-300 transition hover:border-[#8dfb56]/30 hover:text-[#8dfb56]"
+      >
+        <FaArrowLeft />
+      </motion.button>
 
-    correct:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
+      <div className="min-w-0 text-center">
+        <p className="truncate font-terminal text-[10px] font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+          {quizMode ===
+          "daily"
+            ? "daily_mission"
+            : `${selectedDifficulty}_session`}
+        </p>
 
-    wrong:
-      "border-red-200 bg-red-50 text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300",
+        <h2 className="mt-1 truncate text-lg font-black sm:text-xl">
+          {quiz.category} Quiz
+        </h2>
+      </div>
 
-    unanswered:
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
-  };
+      <div
+        className={`flex min-w-20 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-terminal text-sm font-black ${
+          timeLeft <= 5
+            ? "border-[#ff675f]/30 bg-[#ff675f]/8 text-[#ff817a]"
+            : "border-[#ffbd59]/25 bg-[#ffbd59]/7 text-[#ffbd59]"
+        }`}
+      >
+        <FaClock />
+
+        {timeLeft}s
+      </div>
+    </div>
+  );
+}
+
+function AnswerOption({
+  option,
+  index,
+  isAnswered,
+  isSelected,
+  isCorrect,
+  onClick,
+}) {
+  let styleClass =
+    "border-white/10 bg-white/[0.025] text-slate-200 hover:border-[#8dfb56]/30 hover:bg-[#8dfb56]/5";
+
+  if (
+    isAnswered &&
+    isCorrect
+  ) {
+    styleClass =
+      "border-[#38d890]/40 bg-[#38d890]/8 text-[#38d890]";
+  } else if (
+    isAnswered &&
+    isSelected &&
+    !isCorrect
+  ) {
+    styleClass =
+      "border-[#ff675f]/40 bg-[#ff675f]/8 text-[#ff817a]";
+  }
 
   return (
-    <div
-      className={`rounded-2xl border p-4 ${styles[type]}`}
+    <motion.button
+      type="button"
+      onClick={onClick}
+      disabled={isAnswered}
+      whileHover={
+        isAnswered
+          ? undefined
+          : {
+              x: 4,
+            }
+      }
+      whileTap={
+        isAnswered
+          ? undefined
+          : {
+              scale: 0.99,
+            }
+      }
+      className={`group flex w-full items-center gap-4 rounded-xl border p-4 text-left font-semibold transition disabled:cursor-default sm:p-5 ${styleClass}`}
     >
-      <p className="text-2xl font-black">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-black/20 font-terminal text-sm font-black">
+        {String.fromCharCode(
+          65 + index,
+        )}
+      </span>
+
+      <span className="flex-1">
+        {option}
+      </span>
+
+      {isAnswered &&
+        isCorrect && (
+          <FaCheck />
+        )}
+
+      {isAnswered &&
+        isSelected &&
+        !isCorrect && (
+          <FaTimes />
+        )}
+    </motion.button>
+  );
+}
+
+function AnswerFeedback({
+  selectedAnswer,
+  correctAnswer,
+}) {
+  const correct =
+    selectedAnswer ===
+    correctAnswer;
+
+  return (
+    <motion.div
+      initial={{
+        opacity: 0,
+        y: 8,
+      }}
+      animate={{
+        opacity: 1,
+        y: 0,
+      }}
+      className={`mt-6 rounded-xl border p-4 font-terminal text-xs font-bold leading-6 ${
+        correct
+          ? "border-[#38d890]/25 bg-[#38d890]/7 text-[#38d890]"
+          : "border-[#ffbd59]/25 bg-[#ffbd59]/7 text-[#ffbd59]"
+      }`}
+    >
+      {correct
+        ? "&gt; answer_validated: correct"
+        : selectedAnswer
+          ? `> answer_rejected: correct value is "${correctAnswer}"`
+          : `> timer_expired: correct value is "${correctAnswer}"`}
+    </motion.div>
+  );
+}
+
+function QuizResult({
+  answers,
+  totalQuestions,
+  bestScore,
+  selectedDifficulty,
+  quiz,
+  quizMode,
+  earnedXp,
+  dailyBonusXp,
+  updatedPlayerProfile,
+  newlyUnlockedAchievements,
+  showReview,
+  setShowReview,
+  restartQuiz,
+  goHome,
+  levelUpOpen,
+  setLevelUpOpen,
+  previousPlayerLevel,
+}) {
+  const correctAnswers =
+    answers.filter(
+      (answer) =>
+        answer.isCorrect,
+    ).length;
+
+  const incorrectAnswers =
+    answers.filter(
+      (answer) =>
+        answer.selectedAnswer &&
+        !answer.isCorrect,
+    ).length;
+
+  const unansweredQuestions =
+    Math.max(
+      totalQuestions -
+        correctAnswers -
+        incorrectAnswers,
+      0,
+    );
+
+  const percentage =
+    totalQuestions > 0
+      ? Math.round(
+          (correctAnswers /
+            totalQuestions) *
+            100,
+        )
+      : 0;
+
+  const result =
+    getResultStatus(
+      percentage,
+    );
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#050703] px-4 py-16 text-white sm:px-7">
+      {percentage >= 60 && (
+        <Confetti
+          recycle={false}
+          numberOfPieces={
+            percentage === 100
+              ? 400
+              : 220
+          }
+          gravity={0.15}
+        />
+      )}
+
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(141,251,86,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(141,251,86,0.025)_1px,transparent_1px)] bg-[size:44px_44px]" />
+
+        <div className="absolute left-1/4 top-0 h-96 w-96 rounded-full bg-[#8dfb56]/7 blur-[140px]" />
+
+        <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-[#65d8ff]/7 blur-[140px]" />
+      </div>
+
+      <div className="relative mx-auto max-w-5xl">
+        <motion.section
+          initial={{
+            opacity: 0,
+            y: 30,
+            scale: 0.96,
+          }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+          }}
+          className="terminal-panel relative overflow-hidden rounded-2xl"
+        >
+          <div className="noise-layer" />
+          <div className="scan-line" />
+
+          <div className="relative flex flex-col gap-4 border-b border-[#8dfb56]/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex gap-2">
+                <span className="h-3 w-3 rounded-full bg-[#ff675f]" />
+                <span className="h-3 w-3 rounded-full bg-[#ffbd45]" />
+                <span className="h-3 w-3 rounded-full bg-[#38d890]" />
+              </div>
+
+              <span className="h-5 w-px bg-white/10" />
+
+              <p className="flex items-center gap-2 font-terminal text-xs font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+                <FaTerminal />
+
+                result_report.json
+              </p>
+            </div>
+
+            <span
+              className="rounded-lg border px-3 py-1.5 font-terminal text-[9px] font-black uppercase tracking-[0.1em]"
+              style={{
+                borderColor: `${result.accent}40`,
+                backgroundColor: `${result.accent}12`,
+                color:
+                  result.accent,
+              }}
+            >
+              {result.label}
+            </span>
+          </div>
+
+          <div className="relative p-6 text-center sm:p-9">
+            <div
+              className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border text-3xl"
+              style={{
+                borderColor: `${result.accent}45`,
+                backgroundColor: `${result.accent}12`,
+                color:
+                  result.accent,
+              }}
+            >
+              <FaTrophy />
+            </div>
+
+            <p className="mt-7 font-terminal text-[10px] font-black uppercase tracking-[0.18em] text-[#8dfb56]">
+              &gt; session_compiled
+            </p>
+
+            <h1 className="mt-3 text-4xl font-black sm:text-5xl">
+              {result.title}
+            </h1>
+
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-400">
+              You completed the{" "}
+              <span className="font-black text-white">
+                {selectedDifficulty}
+              </span>{" "}
+              {quiz.category}{" "}
+              {quizMode === "daily"
+                ? "daily mission."
+                : "quiz session."}
+            </p>
+
+            <div className="mx-auto mt-8 flex h-44 w-44 items-center justify-center rounded-full border-8 border-white/5">
+              <div className="text-center">
+                <p
+                  className="font-terminal text-4xl font-black"
+                  style={{
+                    color:
+                      result.accent,
+                  }}
+                >
+                  {percentage}%
+                </p>
+
+                <p className="mt-2 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-500">
+                  accuracy
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <ResultMetric
+                label="Correct"
+                value={
+                  correctAnswers
+                }
+                accent="#38d890"
+              />
+
+              <ResultMetric
+                label="Incorrect"
+                value={
+                  incorrectAnswers
+                }
+                accent="#ff817a"
+              />
+
+              <ResultMetric
+                label="Skipped"
+                value={
+                  unansweredQuestions
+                }
+                accent="#ffbd59"
+              />
+
+              <ResultMetric
+                label="Best"
+                value={`${bestScore}/${totalQuestions}`}
+                accent="#65d8ff"
+              />
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <RewardCard
+                icon={FaBolt}
+                value={`+${earnedXp} XP`}
+                label="Quiz experience"
+                accent="#8dfb56"
+              />
+
+              <RewardCard
+                icon={FaFire}
+                value={`${updatedPlayerProfile?.streak || 0}d`}
+                label="Current streak"
+                accent="#ffad55"
+              />
+            </div>
+
+            {dailyBonusXp > 0 && (
+              <RewardCard
+                icon={FaStar}
+                value={`+${dailyBonusXp} XP`}
+                label="Daily mission bonus"
+                accent="#ffbd59"
+                className="mt-3"
+              />
+            )}
+
+            {updatedPlayerProfile && (
+              <PlayerProgress
+                profile={
+                  updatedPlayerProfile
+                }
+              />
+            )}
+
+            {newlyUnlockedAchievements.length >
+              0 && (
+              <UnlockedAchievements
+                achievements={
+                  newlyUnlockedAchievements
+                }
+              />
+            )}
+
+            <div
+              className={`mt-8 grid gap-3 ${
+                quizMode === "daily"
+                  ? "sm:grid-cols-2"
+                  : "sm:grid-cols-3"
+              }`}
+            >
+              {quizMode !==
+                "daily" && (
+                <button
+                  type="button"
+                  onClick={
+                    restartQuiz
+                  }
+                  className="flex items-center justify-center gap-2 rounded-xl border border-[#8dfb56]/35 bg-[#8dfb56]/8 px-5 py-4 font-terminal text-xs font-black uppercase tracking-[0.08em] text-[#8dfb56]"
+                >
+                  <FaRedo />
+
+                  Restart
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setShowReview(
+                    (previous) =>
+                      !previous,
+                  )
+                }
+                className="rounded-xl border border-[#65d8ff]/30 bg-[#65d8ff]/7 px-5 py-4 font-terminal text-xs font-black uppercase tracking-[0.08em] text-[#65d8ff]"
+              >
+                {showReview
+                  ? "Hide review"
+                  : "Review answers"}
+              </button>
+
+              <button
+                type="button"
+                onClick={goHome}
+                className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-4 font-terminal text-xs font-black uppercase tracking-[0.08em] text-slate-300"
+              >
+                <FaHome />
+
+                Home
+              </button>
+            </div>
+          </div>
+        </motion.section>
+
+        <AnimatePresence>
+          {showReview && (
+            <motion.section
+              initial={{
+                opacity: 0,
+                y: 24,
+              }}
+              animate={{
+                opacity: 1,
+                y: 0,
+              }}
+              exit={{
+                opacity: 0,
+                y: 20,
+              }}
+              className="terminal-panel mt-7 rounded-2xl p-5 sm:p-7"
+            >
+              <AnswerReview
+                answers={
+                  answers
+                }
+              />
+            </motion.section>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <LevelUpOverlay
+        open={levelUpOpen}
+        level={
+          updatedPlayerProfile?.level ||
+          previousPlayerLevel ||
+          1
+        }
+        totalXp={
+          updatedPlayerProfile?.xp ||
+          0
+        }
+        onClose={() =>
+          setLevelUpOpen(
+            false,
+          )
+        }
+      />
+    </div>
+  );
+}
+
+function ResultMetric({
+  label,
+  value,
+  accent,
+}) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+      <p
+        className="font-terminal text-2xl font-black"
+        style={{
+          color: accent,
+        }}
+      >
         {value}
       </p>
 
-      <p className="mt-1 text-xs font-semibold opacity-70">
+      <p className="mt-2 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-600">
         {label}
       </p>
     </div>
   );
+}
+
+function RewardCard({
+  icon: Icon,
+  value,
+  label,
+  accent,
+  className = "",
+}) {
+  return (
+    <div
+      className={`flex items-center justify-center gap-3 rounded-xl border bg-white/[0.025] px-5 py-4 ${className}`}
+      style={{
+        borderColor: `${accent}35`,
+      }}
+    >
+      <Icon
+        style={{
+          color: accent,
+        }}
+      />
+
+      <div className="text-left">
+        <p
+          className="font-terminal text-lg font-black"
+          style={{
+            color: accent,
+          }}
+        >
+          {value}
+        </p>
+
+        <p className="mt-1 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-600">
+          {label}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PlayerProgress({
+  profile,
+}) {
+  const currentXp =
+    profile.xp % 100;
+
+  return (
+    <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.025] p-5 text-left">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-600">
+            player_progress
+          </p>
+
+          <p className="mt-2 text-lg font-black">
+            Level{" "}
+            {profile.level}
+          </p>
+        </div>
+
+        <span className="font-terminal text-xs font-black text-[#8dfb56]">
+          {profile.xp} total XP
+        </span>
+      </div>
+
+      <div className="mt-4 h-2 overflow-hidden rounded-sm bg-white/5">
+        <motion.div
+          initial={{
+            width: 0,
+          }}
+          animate={{
+            width: `${currentXp}%`,
+          }}
+          className="h-full bg-[#8dfb56]"
+        />
+      </div>
+    </div>
+  );
+}
+
+function UnlockedAchievements({
+  achievements,
+}) {
+  return (
+    <div className="mt-5 rounded-xl border border-[#ffbd59]/25 bg-[#ffbd59]/6 p-5 text-left">
+      <p className="font-terminal text-[10px] font-black uppercase tracking-[0.14em] text-[#ffbd59]">
+        &gt; badge_unlocked
+      </p>
+
+      <div className="mt-4 space-y-3">
+        {achievements.map(
+          (achievement) => {
+            const Icon =
+              achievementIcons[
+                achievement.icon
+              ] ||
+              FaMedal;
+
+            return (
+              <div
+                key={
+                  achievement.id
+                }
+                className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3"
+              >
+                <Icon className="text-[#ffbd59]" />
+
+                <div>
+                  <p className="font-black">
+                    {
+                      achievement.title
+                    }
+                  </p>
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    {
+                      achievement.description
+                    }
+                  </p>
+                </div>
+              </div>
+            );
+          },
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyQuizState({
+  goHome,
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#050703] px-5 text-white">
+      <div className="terminal-panel w-full max-w-md rounded-2xl p-8 text-center">
+        <FaCode className="mx-auto text-3xl text-[#8dfb56]" />
+
+        <p className="mt-5 font-terminal text-xs font-black uppercase tracking-[0.14em] text-[#8dfb56]">
+          questions_not_found
+        </p>
+
+        <h1 className="mt-3 text-3xl font-black">
+          No questions available
+        </h1>
+
+        <p className="mt-3 text-sm leading-7 text-slate-400">
+          No questions match the
+          current quiz configuration.
+        </p>
+
+        <button
+          type="button"
+          onClick={goHome}
+          className="mt-6 rounded-xl bg-[#8dfb56] px-6 py-3.5 font-terminal text-xs font-black uppercase tracking-[0.08em] text-[#091206]"
+        >
+          Return home
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function getResultStatus(
+  percentage,
+) {
+  if (percentage === 100) {
+    return {
+      title:
+        "Perfect compilation",
+      label:
+        "Perfect",
+      accent:
+        "#8dfb56",
+    };
+  }
+
+  if (percentage >= 80) {
+    return {
+      title:
+        "Excellent execution",
+      label:
+        "Excellent",
+      accent:
+        "#8dfb56",
+    };
+  }
+
+  if (percentage >= 60) {
+    return {
+      title:
+        "Session passed",
+      label:
+        "Passed",
+      accent:
+        "#65d8ff",
+    };
+  }
+
+  if (percentage >= 40) {
+    return {
+      title:
+        "More practice required",
+      label:
+        "Practice",
+      accent:
+        "#ffbd59",
+    };
+  }
+
+  return {
+    title:
+      "Session failed",
+    label:
+      "Retry",
+    accent:
+      "#ff817a",
+  };
 }
 
 export default Quiz;
