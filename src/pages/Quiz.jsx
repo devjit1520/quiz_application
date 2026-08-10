@@ -34,10 +34,15 @@ import AnswerReview from "../components/quiz/AnswerReview";
 import LevelUpOverlay from "../components/profile/LevelUpOverlay";
 
 import {
+  questions as quizLibrary,
+} from "../data/questions";
+
+import {
   prepareQuizQuestions,
 } from "../utils/shuffle";
 
 import {
+  getQuizHistory,
   saveQuizAttempt,
 } from "../utils/quizStorage";
 
@@ -49,6 +54,7 @@ import {
 
 import {
   checkAchievements,
+  getCategoryMastery,
 } from "../utils/achievementStorage";
 
 import {
@@ -57,97 +63,276 @@ import {
 
 const DEFAULT_QUESTION_TIME = 15;
 
+/* =========================================================
+   ACHIEVEMENT ICONS
+========================================================= */
+
 const achievementIcons = {
   trophy: FaTrophy,
   medal: FaMedal,
   star: FaStar,
   bolt: FaBolt,
   fire: FaFire,
+
+  JavaScript: FaCode,
+  "JavaScript ES6+": FaCode,
+  HTML: FaCode,
+  CSS: FaCode,
+  React: FaCode,
+  "React Hooks": FaCode,
+  "Tailwind CSS": FaCode,
+  "DOM & Browser": FaCode,
+  "Async JavaScript": FaCode,
+  "REST API": FaCode,
+  "Git & GitHub": FaCode,
+  "Frontend Interview": FaTrophy,
 };
+
+/* =========================================================
+   NORMALIZE
+========================================================= */
+
+function normalizeText(
+  value,
+) {
+  return String(value || "")
+    .trim()
+    .toLowerCase();
+}
+
+/* =========================================================
+   GET PERSONAL BEST
+========================================================= */
+
+function getPersonalBestPercentage({
+  history,
+  category,
+  difficulty,
+  mode,
+}) {
+  const matchingAttempts =
+    history.filter(
+      (attempt) => {
+        return (
+          normalizeText(
+            attempt.category,
+          ) ===
+            normalizeText(
+              category,
+            ) &&
+          normalizeText(
+            attempt.difficulty,
+          ) ===
+            normalizeText(
+              difficulty,
+            ) &&
+          String(
+            attempt.mode ||
+              "normal",
+          ) ===
+            String(
+              mode ||
+                "normal",
+            )
+        );
+      },
+    );
+
+  if (
+    matchingAttempts.length ===
+    0
+  ) {
+    return 0;
+  }
+
+  return Math.max(
+    ...matchingAttempts.map(
+      (attempt) =>
+        Number(
+          attempt.percentage,
+        ) || 0,
+    ),
+  );
+}
+
+/* =========================================================
+   QUIZ
+========================================================= */
 
 function Quiz({
   quiz,
   settings,
   quizMode = "normal",
   goHome,
+
+  /*
+    Optional.
+
+    If your App.jsx later passes
+    startQuiz={startQuiz},
+    the Next Challenge button
+    will work immediately.
+  */
+  startQuiz,
 }) {
   const questionTime =
     Number(
       settings?.timePerQuestion,
-    ) || DEFAULT_QUESTION_TIME;
+    ) ||
+    DEFAULT_QUESTION_TIME;
 
   const selectedDifficulty =
-    settings?.difficulty || "Mixed";
+    settings?.difficulty ||
+    "Mixed";
 
-  const [questions, setQuestions] =
+  /* =======================================================
+     QUESTIONS
+  ======================================================= */
+
+  const [
+    questions,
+    setQuestions,
+  ] =
     useState(() =>
       prepareQuizQuestions(
-        quiz?.questions || [],
+        quiz?.questions ||
+          [],
         settings,
       ),
     );
 
+  /* =======================================================
+     QUIZ STATE
+  ======================================================= */
+
   const [
     currentQuestionIndex,
     setCurrentQuestionIndex,
-  ] = useState(0);
+  ] =
+    useState(0);
 
   const [
     selectedAnswer,
     setSelectedAnswer,
-  ] = useState(null);
+  ] =
+    useState(null);
 
-  const [answers, setAnswers] =
+  const [
+    answers,
+    setAnswers,
+  ] =
     useState([]);
 
-  const [score, setScore] =
+  const [
+    score,
+    setScore,
+  ] =
     useState(0);
 
-  const [timeLeft, setTimeLeft] =
-    useState(questionTime);
+  const [
+    timeLeft,
+    setTimeLeft,
+  ] =
+    useState(
+      questionTime,
+    );
 
-  const [isAnswered, setIsAnswered] =
+  const [
+    isAnswered,
+    setIsAnswered,
+  ] =
     useState(false);
 
-  const [isFinished, setIsFinished] =
+  const [
+    isFinished,
+    setIsFinished,
+  ] =
     useState(false);
 
-  const [bestScore, setBestScore] =
+  /* =======================================================
+     RESULTS
+  ======================================================= */
+
+  const [
+    bestPercentage,
+    setBestPercentage,
+  ] =
     useState(0);
 
-  const [showReview, setShowReview] =
+  const [
+    newPersonalBest,
+    setNewPersonalBest,
+  ] =
     useState(false);
 
-  const [earnedXp, setEarnedXp] =
+  const [
+    showReview,
+    setShowReview,
+  ] =
+    useState(false);
+
+  const [
+    earnedXp,
+    setEarnedXp,
+  ] =
     useState(0);
 
   const [
     dailyBonusXp,
     setDailyBonusXp,
-  ] = useState(0);
+  ] =
+    useState(0);
+
+  const [
+    achievementBonusXp,
+    setAchievementBonusXp,
+  ] =
+    useState(0);
+
+  const [
+    categoryMastery,
+    setCategoryMastery,
+  ] =
+    useState(null);
 
   const [
     newlyUnlockedAchievements,
     setNewlyUnlockedAchievements,
-  ] = useState([]);
+  ] =
+    useState([]);
+
+  /* =======================================================
+     PROFILE
+  ======================================================= */
 
   const [
     updatedPlayerProfile,
     setUpdatedPlayerProfile,
-  ] = useState(null);
+  ] =
+    useState(null);
 
   const [
     previousPlayerLevel,
     setPreviousPlayerLevel,
-  ] = useState(null);
+  ] =
+    useState(null);
 
   const [
     levelUpOpen,
     setLevelUpOpen,
-  ] = useState(false);
+  ] =
+    useState(false);
+
+  /* =======================================================
+     RESULT SAVE GUARD
+  ======================================================= */
 
   const resultSavedRef =
     useRef(false);
+
+  /* =======================================================
+     QUIZ VALUES
+  ======================================================= */
 
   const totalQuestions =
     questions.length;
@@ -165,111 +350,85 @@ function Quiz({
         100
       : 0;
 
-  const storageKey =
-    useMemo(() => {
-      const categoryKey =
-        String(
-          quiz?.category ||
-            "quiz",
-        )
-          .toLowerCase()
-          .replaceAll(
-            " ",
-            "-",
-          );
-
-      const difficultyKey =
-        String(
-          selectedDifficulty,
-        )
-          .toLowerCase()
-          .replaceAll(
-            " ",
-            "-",
-          );
-
-      return `quiz-best-${categoryKey}-${difficultyKey}-${quizMode}`;
-    }, [
-      quiz?.category,
-      quizMode,
-      selectedDifficulty,
-    ]);
+  /* =======================================================
+     LOAD CURRENT PERSONAL BEST
+  ======================================================= */
 
   useEffect(() => {
-    const savedScore =
-      Number(
-        localStorage.getItem(
-          storageKey,
-        ) || 0,
-      );
+    const history =
+      getQuizHistory();
 
-    setBestScore(
-      savedScore,
+    const currentBest =
+      getPersonalBestPercentage({
+        history,
+
+        category:
+          quiz?.category,
+
+        difficulty:
+          selectedDifficulty,
+
+        mode:
+          quizMode,
+      });
+
+    setBestPercentage(
+      currentBest,
     );
-  }, [storageKey]);
+  }, [
+    quiz?.category,
+    quizMode,
+    selectedDifficulty,
+  ]);
 
-  const saveAnswerRecord =
-    useCallback(
-      (answerValue) => {
-        if (!currentQuestion) {
-          return;
-        }
+  /* =======================================================
+     SAVE ANSWER RECORD
+  ======================================================= */
 
-        const answerRecord = {
-          questionId:
-            currentQuestion.id,
+const answerRecord = {
+  questionId:
+    currentQuestion.id,
 
-          question:
-            currentQuestion.question,
+  question:
+    currentQuestion.question,
 
-          selectedAnswer:
-            answerValue,
+  difficulty:
+    currentQuestion.difficulty ||
+    selectedDifficulty,
 
-          correctAnswer:
-            currentQuestion.answer,
+  options:
+    Array.isArray(
+      currentQuestion.options,
+    )
+      ? [
+          ...currentQuestion.options,
+        ]
+      : [],
 
-          isCorrect:
-            answerValue ===
-            currentQuestion.answer,
-        };
+  selectedAnswer:
+    answerValue,
 
-        setAnswers(
-          (previous) => {
-            const existingIndex =
-              previous.findIndex(
-                (item) =>
-                  item.questionId ===
-                  currentQuestion.id,
-              );
+  correctAnswer:
+    currentQuestion.answer,
 
-            if (
-              existingIndex !==
-              -1
-            ) {
-              const nextAnswers = [
-                ...previous,
-              ];
+  explanation:
+    currentQuestion.explanation ||
+    "",
 
-              nextAnswers[
-                existingIndex
-              ] = answerRecord;
+  isCorrect:
+    answerValue ===
+    currentQuestion.answer,
+};
 
-              return nextAnswers;
-            }
-
-            return [
-              ...previous,
-              answerRecord,
-            ];
-          },
-        );
-      },
-      [currentQuestion],
-    );
+  /* =======================================================
+     FINISH QUIZ
+  ======================================================= */
 
   const finishQuiz =
     useCallback(
-      (finalScore) => {
+      (
+        finalScore,
+      ) => {
         if (
           resultSavedRef.current
         ) {
@@ -283,6 +442,10 @@ function Quiz({
         resultSavedRef.current =
           true;
 
+        /* ===============================================
+           PERCENTAGE
+        =============================================== */
+
         const percentage =
           totalQuestions > 0
             ? Math.round(
@@ -291,6 +454,32 @@ function Quiz({
                   100,
               )
             : 0;
+
+        /* ===============================================
+           PREVIOUS BEST
+        =============================================== */
+
+        const historyBefore =
+          getQuizHistory();
+
+        const previousBest =
+          getPersonalBestPercentage({
+            history:
+              historyBefore,
+
+            category:
+              quiz.category,
+
+            difficulty:
+              selectedDifficulty,
+
+            mode:
+              quizMode,
+          });
+
+        /* ===============================================
+           SAVE ATTEMPT
+        =============================================== */
 
         saveQuizAttempt({
           category:
@@ -310,12 +499,59 @@ function Quiz({
             quizMode,
         });
 
+        /* ===============================================
+           PERSONAL BEST
+        =============================================== */
+
+        const isFirstAttempt =
+          historyBefore.filter(
+            (attempt) =>
+              normalizeText(
+                attempt.category,
+              ) ===
+                normalizeText(
+                  quiz.category,
+                ) &&
+              normalizeText(
+                attempt.difficulty,
+              ) ===
+                normalizeText(
+                  selectedDifficulty,
+                ) &&
+              attempt.mode ===
+                quizMode,
+          ).length === 0;
+
+        const isNewBest =
+          isFirstAttempt ||
+          percentage >
+            previousBest;
+
+        setNewPersonalBest(
+          isNewBest,
+        );
+
+        setBestPercentage(
+          Math.max(
+            previousBest,
+            percentage,
+          ),
+        );
+
+        /* ===============================================
+           PROFILE BEFORE QUIZ
+        =============================================== */
+
         const profileBeforeQuiz =
           getProfile();
 
         setPreviousPlayerLevel(
           profileBeforeQuiz.level,
         );
+
+        /* ===============================================
+           NORMAL QUIZ XP
+        =============================================== */
 
         const profileResult =
           updateProfileAfterQuiz({
@@ -331,11 +567,16 @@ function Quiz({
         const xpReward =
           profileResult.xpReward;
 
+        /* ===============================================
+           DAILY CHALLENGE BONUS
+        =============================================== */
+
         let awardedDailyBonus =
           0;
 
         if (
-          quizMode === "daily"
+          quizMode ===
+          "daily"
         ) {
           const challengeResult =
             completeDailyChallenge({
@@ -363,11 +604,71 @@ function Quiz({
           }
         }
 
-        const {
-          newlyUnlocked,
-        } = checkAchievements(
-          updatedProfile,
-        );
+        /* ===============================================
+           ACHIEVEMENTS
+
+           saveQuizAttempt() has already executed,
+           so achievementStorage can now read the
+           latest quiz attempt from history.
+        =============================================== */
+
+        const achievementResult =
+          checkAchievements();
+
+        const unlocked =
+          Array.isArray(
+            achievementResult
+              ?.newlyUnlocked,
+          )
+            ? achievementResult.newlyUnlocked
+            : [];
+
+        /* ===============================================
+           ACHIEVEMENT XP
+        =============================================== */
+
+        const achievementXp =
+          unlocked.reduce(
+            (
+              total,
+              achievement,
+            ) =>
+              total +
+              (Number(
+                achievement
+                  ?.reward,
+              ) || 0),
+            0,
+          );
+
+        if (
+          achievementXp > 0
+        ) {
+          updatedProfile =
+            addBonusXp(
+              achievementXp,
+            );
+        }
+
+        /* ===============================================
+           MASTERY
+        =============================================== */
+
+        const historyAfter =
+          getQuizHistory();
+
+        const mastery =
+          getCategoryMastery(
+            historyAfter,
+          ).find(
+            (item) =>
+              item.category ===
+              quiz.category,
+          );
+
+        /* ===============================================
+           SAVE RESULT STATE
+        =============================================== */
 
         setEarnedXp(
           xpReward,
@@ -377,13 +678,26 @@ function Quiz({
           awardedDailyBonus,
         );
 
+        setAchievementBonusXp(
+          achievementXp,
+        );
+
+        setCategoryMastery(
+          mastery ||
+            null,
+        );
+
         setUpdatedPlayerProfile(
           updatedProfile,
         );
 
         setNewlyUnlockedAchievements(
-          newlyUnlocked,
+          unlocked,
         );
+
+        /* ===============================================
+           LEVEL UP
+        =============================================== */
 
         if (
           updatedProfile.level >
@@ -394,28 +708,6 @@ function Quiz({
           );
         }
 
-        const previousBest =
-          Number(
-            localStorage.getItem(
-              storageKey,
-            ) || 0,
-          );
-
-        const nextBest =
-          Math.max(
-            previousBest,
-            finalScore,
-          );
-
-        localStorage.setItem(
-          storageKey,
-          String(nextBest),
-        );
-
-        setBestScore(
-          nextBest,
-        );
-
         setIsFinished(
           true,
         );
@@ -424,14 +716,19 @@ function Quiz({
         quiz.category,
         quizMode,
         selectedDifficulty,
-        storageKey,
         totalQuestions,
       ],
     );
 
+  /* =======================================================
+     NEXT QUESTION
+  ======================================================= */
+
   const moveToNextQuestion =
     useCallback(
-      (finalScore) => {
+      (
+        finalScore,
+      ) => {
         if (
           currentQuestionIndex <
           totalQuestions - 1
@@ -465,6 +762,10 @@ function Quiz({
         totalQuestions,
       ],
     );
+
+  /* =======================================================
+     ANSWER
+  ======================================================= */
 
   const handleAnswer = (
     answer,
@@ -500,6 +801,10 @@ function Quiz({
     }
   };
 
+  /* =======================================================
+     NEXT
+  ======================================================= */
+
   const handleNext = () => {
     if (
       !isAnswered ||
@@ -521,6 +826,10 @@ function Quiz({
       ),
     );
   };
+
+  /* =======================================================
+     TIME UP
+  ======================================================= */
 
   const handleTimeUp =
     useCallback(() => {
@@ -549,6 +858,10 @@ function Quiz({
       isFinished,
       saveAnswerRecord,
     ]);
+
+  /* =======================================================
+     TIMER
+  ======================================================= */
 
   useEffect(() => {
     if (
@@ -584,6 +897,10 @@ function Quiz({
     timeLeft,
   ]);
 
+  /* =======================================================
+     TIMER FINISH
+  ======================================================= */
+
   useEffect(() => {
     if (
       timeLeft === 0 &&
@@ -599,18 +916,143 @@ function Quiz({
     timeLeft,
   ]);
 
-  const restartQuiz = () => {
+  /* =======================================================
+     RESTART
+  ======================================================= */
+
+  const restartQuiz =
+    () => {
+      if (
+        quizMode ===
+        "daily"
+      ) {
+        return;
+      }
+
+      setQuestions(
+        prepareQuizQuestions(
+          quiz.questions,
+          settings,
+        ),
+      );
+
+      setCurrentQuestionIndex(
+        0,
+      );
+
+      setSelectedAnswer(
+        null,
+      );
+
+      setAnswers([]);
+
+      setScore(0);
+
+      setTimeLeft(
+        questionTime,
+      );
+
+      setIsAnswered(
+        false,
+      );
+
+      setIsFinished(
+        false,
+      );
+
+      setShowReview(
+        false,
+      );
+
+      setEarnedXp(
+        0,
+      );
+
+      setDailyBonusXp(
+        0,
+      );
+
+      setAchievementBonusXp(
+        0,
+      );
+
+      setNewPersonalBest(
+        false,
+      );
+
+      setCategoryMastery(
+        null,
+      );
+
+      setNewlyUnlockedAchievements(
+        [],
+      );
+
+      setUpdatedPlayerProfile(
+        null,
+      );
+
+      setPreviousPlayerLevel(
+        null,
+      );
+
+      setLevelUpOpen(
+        false,
+      );
+
+      resultSavedRef.current =
+        false;
+    };
+
+/* =========================================================
+   PRACTICE MISTAKES
+========================================================= */
+
+const practiceMistakes =
+  () => {
     if (
       quizMode === "daily"
     ) {
       return;
     }
 
+    const mistakeIds =
+      new Set(
+        answers
+          .filter(
+            (answer) =>
+              !answer.isCorrect,
+          )
+          .map(
+            (answer) =>
+              answer.questionId,
+          ),
+      );
+
+    if (
+      mistakeIds.size ===
+      0
+    ) {
+      return;
+    }
+
+    const mistakeQuestions =
+      questions.filter(
+        (question) =>
+          mistakeIds.has(
+            question.id,
+          ),
+      );
+
+    if (
+      mistakeQuestions.length ===
+      0
+    ) {
+      return;
+    }
+
     setQuestions(
-      prepareQuizQuestions(
-        quiz.questions,
-        settings,
-      ),
+      mistakeQuestions,
     );
 
     setCurrentQuestionIndex(
@@ -622,6 +1064,7 @@ function Quiz({
     );
 
     setAnswers([]);
+
     setScore(0);
 
     setTimeLeft(
@@ -640,10 +1083,24 @@ function Quiz({
       false,
     );
 
-    setEarnedXp(0);
+    setEarnedXp(
+      0,
+    );
 
     setDailyBonusXp(
       0,
+    );
+
+    setAchievementBonusXp(
+      0,
+    );
+
+    setNewPersonalBest(
+      false,
+    );
+
+    setCategoryMastery(
+      null,
     );
 
     setNewlyUnlockedAchievements(
@@ -664,7 +1121,16 @@ function Quiz({
 
     resultSavedRef.current =
       false;
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
+
+  /* =======================================================
+     EMPTY
+  ======================================================= */
 
   if (
     !currentQuestion &&
@@ -677,51 +1143,107 @@ function Quiz({
     );
   }
 
+  /* =======================================================
+     RESULT
+  ======================================================= */
+
   if (isFinished) {
     return (
       <QuizResult
-        answers={answers}
+        answers={
+          answers
+        }
+
         totalQuestions={
           totalQuestions
         }
-        bestScore={bestScore}
+
+        bestPercentage={
+          bestPercentage
+        }
+
+        newPersonalBest={
+          newPersonalBest
+        }
+
         selectedDifficulty={
           selectedDifficulty
         }
-        quiz={quiz}
-        quizMode={quizMode}
-        earnedXp={earnedXp}
+
+        quiz={
+          quiz
+        }
+
+        quizMode={
+          quizMode
+        }
+
+        earnedXp={
+          earnedXp
+        }
+
         dailyBonusXp={
           dailyBonusXp
         }
+
+        achievementBonusXp={
+          achievementBonusXp
+        }
+
+        categoryMastery={
+          categoryMastery
+        }
+
         updatedPlayerProfile={
           updatedPlayerProfile
         }
+
         newlyUnlockedAchievements={
           newlyUnlockedAchievements
         }
+
         showReview={
           showReview
         }
+
         setShowReview={
           setShowReview
         }
+
         restartQuiz={
           restartQuiz
         }
-        goHome={goHome}
+
+          practiceMistakes={
+    practiceMistakes
+  }
+
+        goHome={
+          goHome
+        }
+
+        startQuiz={
+          startQuiz
+        }
+
         levelUpOpen={
           levelUpOpen
         }
+
         setLevelUpOpen={
           setLevelUpOpen
         }
+
         previousPlayerLevel={
           previousPlayerLevel
         }
       />
     );
   }
+
+  /* =======================================================
+     TIMER %
+  ======================================================= */
 
   const timerPercentage =
     Math.max(
@@ -733,6 +1255,10 @@ function Quiz({
           100,
       ),
     );
+
+  /* =======================================================
+     QUIZ UI
+  ======================================================= */
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050703] px-4 pb-12 pt-20 text-white sm:px-7">
@@ -746,14 +1272,26 @@ function Quiz({
 
       <div className="relative mx-auto max-w-5xl">
         <QuizTopBar
-          goHome={goHome}
-          quiz={quiz}
-          quizMode={quizMode}
+          goHome={
+            goHome
+          }
+          quiz={
+            quiz
+          }
+          quizMode={
+            quizMode
+          }
           selectedDifficulty={
             selectedDifficulty
           }
-          timeLeft={timeLeft}
+          timeLeft={
+            timeLeft
+          }
         />
+
+        {/* =================================================
+            PROGRESS + TIMER
+        ================================================= */}
 
         <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_auto]">
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
@@ -765,17 +1303,20 @@ function Quiz({
               <span className="text-[#8dfb56]">
                 {currentQuestionIndex +
                   1}
-                /{totalQuestions}
+                /
+                {totalQuestions}
               </span>
             </div>
 
             <div className="mt-3 h-2 overflow-hidden rounded-sm bg-white/5">
               <motion.div
                 animate={{
-                  width: `${progress}%`,
+                  width:
+                    `${progress}%`,
                 }}
                 transition={{
-                  duration: 0.35,
+                  duration:
+                    0.35,
                 }}
                 className="h-full bg-[#8dfb56]"
               />
@@ -790,7 +1331,8 @@ function Quiz({
 
               <span
                 className={
-                  timeLeft <= 5
+                  timeLeft <=
+                  5
                     ? "text-[#ff817a]"
                     : "text-[#ffbd59]"
                 }
@@ -802,10 +1344,12 @@ function Quiz({
             <div className="mt-3 h-2 overflow-hidden rounded-sm bg-white/5">
               <motion.div
                 animate={{
-                  width: `${timerPercentage}%`,
+                  width:
+                    `${timerPercentage}%`,
                 }}
                 className={
-                  timeLeft <= 5
+                  timeLeft <=
+                  5
                     ? "h-full bg-[#ff675f]"
                     : "h-full bg-[#ffbd59]"
                 }
@@ -814,7 +1358,13 @@ function Quiz({
           </div>
         </div>
 
-        <AnimatePresence mode="wait">
+        {/* =================================================
+            QUESTION
+        ================================================= */}
+
+        <AnimatePresence
+          mode="wait"
+        >
           <motion.section
             key={
               currentQuestion.id
@@ -832,18 +1382,23 @@ function Quiz({
               x: -35,
             }}
             transition={{
-              duration: 0.3,
+              duration:
+                0.3,
             }}
             className="terminal-panel relative overflow-hidden rounded-2xl"
           >
             <div className="noise-layer" />
             <div className="scan-line" />
 
+            {/* Header */}
+
             <div className="relative flex flex-col gap-4 border-b border-[#8dfb56]/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
                 <div className="flex gap-2">
                   <span className="h-3 w-3 rounded-full bg-[#ff675f]" />
+
                   <span className="h-3 w-3 rounded-full bg-[#ffbd45]" />
+
                   <span className="h-3 w-3 rounded-full bg-[#38d890]" />
                 </div>
 
@@ -866,6 +1421,8 @@ function Quiz({
               </span>
             </div>
 
+            {/* Body */}
+
             <div className="relative p-5 sm:p-8">
               <p className="font-terminal text-[10px] font-black uppercase tracking-[0.15em] text-slate-600">
                 &gt; select_one_answer
@@ -876,6 +1433,8 @@ function Quiz({
                   currentQuestion.question
                 }
               </h1>
+
+              {/* Answers */}
 
               <div className="mt-8 grid gap-4">
                 {currentQuestion.options.map(
@@ -888,7 +1447,9 @@ function Quiz({
                       option={
                         option
                       }
-                      index={index}
+                      index={
+                        index
+                      }
                       isAnswered={
                         isAnswered
                       }
@@ -910,6 +1471,8 @@ function Quiz({
                 )}
               </div>
 
+              {/* Feedback */}
+
               {isAnswered && (
                 <AnswerFeedback
                   selectedAnswer={
@@ -920,6 +1483,8 @@ function Quiz({
                   }
                 />
               )}
+
+              {/* Footer */}
 
               <div className="mt-8 flex flex-col gap-5 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -951,14 +1516,16 @@ function Quiz({
                   whileTap={
                     isAnswered
                       ? {
-                          scale: 0.98,
+                          scale:
+                            0.98,
                         }
                       : undefined
                   }
                   className="group flex items-center justify-center gap-3 rounded-xl border border-[#8dfb56]/40 bg-[#8dfb56] px-6 py-4 font-terminal text-xs font-black uppercase tracking-[0.08em] text-[#091206] shadow-[0_12px_40px_rgba(141,251,86,0.18)] disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   {currentQuestionIndex ===
-                  totalQuestions - 1
+                  totalQuestions -
+                    1
                     ? "Compile result"
                     : "Next question"}
 
@@ -973,6 +1540,10 @@ function Quiz({
   );
 }
 
+/* =========================================================
+   TOP BAR
+========================================================= */
+
 function QuizTopBar({
   goHome,
   quiz,
@@ -984,12 +1555,15 @@ function QuizTopBar({
     <div className="mb-6 flex items-center justify-between gap-4">
       <motion.button
         type="button"
-        onClick={goHome}
+        onClick={
+          goHome
+        }
         whileHover={{
           x: -3,
         }}
         whileTap={{
-          scale: 0.95,
+          scale:
+            0.95,
         }}
         aria-label="Return home"
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.035] text-slate-300 transition hover:border-[#8dfb56]/30 hover:text-[#8dfb56]"
@@ -1025,6 +1599,10 @@ function QuizTopBar({
   );
 }
 
+/* =========================================================
+   ANSWER OPTION
+========================================================= */
+
 function AnswerOption({
   option,
   index,
@@ -1054,8 +1632,12 @@ function AnswerOption({
   return (
     <motion.button
       type="button"
-      onClick={onClick}
-      disabled={isAnswered}
+      onClick={
+        onClick
+      }
+      disabled={
+        isAnswered
+      }
       whileHover={
         isAnswered
           ? undefined
@@ -1067,7 +1649,8 @@ function AnswerOption({
         isAnswered
           ? undefined
           : {
-              scale: 0.99,
+              scale:
+                0.99,
             }
       }
       className={`group flex w-full items-center gap-4 rounded-xl border p-4 text-left font-semibold transition disabled:cursor-default sm:p-5 ${styleClass}`}
@@ -1096,6 +1679,10 @@ function AnswerOption({
   );
 }
 
+/* =========================================================
+   ANSWER FEEDBACK
+========================================================= */
+
 function AnswerFeedback({
   selectedAnswer,
   correctAnswer,
@@ -1107,12 +1694,16 @@ function AnswerFeedback({
   return (
     <motion.div
       initial={{
-        opacity: 0,
-        y: 8,
+        opacity:
+          0,
+        y:
+          8,
       }}
       animate={{
-        opacity: 1,
-        y: 0,
+        opacity:
+          1,
+        y:
+          0,
       }}
       className={`mt-6 rounded-xl border p-4 font-terminal text-xs font-bold leading-6 ${
         correct
@@ -1121,7 +1712,7 @@ function AnswerFeedback({
       }`}
     >
       {correct
-        ? "&gt; answer_validated: correct"
+        ? "> answer_validated: correct"
         : selectedAnswer
           ? `> answer_rejected: correct value is "${correctAnswer}"`
           : `> timer_expired: correct value is "${correctAnswer}"`}
@@ -1129,25 +1720,39 @@ function AnswerFeedback({
   );
 }
 
+/* =========================================================
+   RESULT
+========================================================= */
+
 function QuizResult({
   answers,
   totalQuestions,
-  bestScore,
+  bestPercentage,
+  newPersonalBest,
   selectedDifficulty,
   quiz,
   quizMode,
   earnedXp,
   dailyBonusXp,
+  achievementBonusXp,
+  categoryMastery,
   updatedPlayerProfile,
   newlyUnlockedAchievements,
   showReview,
   setShowReview,
   restartQuiz,
+  practiceMistakes,
   goHome,
+  startQuiz,
   levelUpOpen,
   setLevelUpOpen,
   previousPlayerLevel,
+  
 }) {
+  /* =======================================================
+     SCORE
+  ======================================================= */
+
   const correctAnswers =
     answers.filter(
       (answer) =>
@@ -1183,19 +1788,90 @@ function QuizResult({
       percentage,
     );
 
+  /* =======================================================
+     TOTAL XP
+  ======================================================= */
+
+  const totalXpEarned =
+    (Number(
+      earnedXp,
+    ) || 0) +
+    (Number(
+      dailyBonusXp,
+    ) || 0) +
+    (Number(
+      achievementBonusXp,
+    ) || 0);
+
+  /* =======================================================
+     NEXT CHALLENGE
+  ======================================================= */
+
+  const nextQuiz =
+    useMemo(() => {
+      if (
+        !Array.isArray(
+          quizLibrary,
+        ) ||
+        quizLibrary.length ===
+          0
+      ) {
+        return null;
+      }
+
+      const currentIndex =
+        quizLibrary.findIndex(
+          (item) =>
+            item.category ===
+            quiz.category,
+        );
+
+      if (
+        currentIndex ===
+        -1
+      ) {
+        return quizLibrary[0];
+      }
+
+      const nextIndex =
+        (currentIndex +
+          1) %
+        quizLibrary.length;
+
+      return (
+        quizLibrary[
+          nextIndex
+        ] || null
+      );
+    }, [
+      quiz.category,
+    ]);
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050703] px-4 py-16 text-white sm:px-7">
-      {percentage >= 60 && (
+      {/* ===================================================
+          CONFETTI
+      =================================================== */}
+
+      {percentage >=
+        60 && (
         <Confetti
-          recycle={false}
+          recycle={
+            false
+          }
           numberOfPieces={
-            percentage === 100
+            percentage ===
+            100
               ? 400
               : 220
           }
-          gravity={0.15}
+          gravity={
+            0.15
+          }
         />
       )}
+
+      {/* Background */}
 
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[linear-gradient(rgba(141,251,86,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(141,251,86,0.025)_1px,transparent_1px)] bg-[size:44px_44px]" />
@@ -1206,27 +1882,41 @@ function QuizResult({
       </div>
 
       <div className="relative mx-auto max-w-5xl">
+        {/* =================================================
+            MAIN RESULT
+        ================================================= */}
+
         <motion.section
           initial={{
-            opacity: 0,
-            y: 30,
-            scale: 0.96,
+            opacity:
+              0,
+            y:
+              30,
+            scale:
+              0.96,
           }}
           animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1,
+            opacity:
+              1,
+            y:
+              0,
+            scale:
+              1,
           }}
           className="terminal-panel relative overflow-hidden rounded-2xl"
         >
           <div className="noise-layer" />
           <div className="scan-line" />
 
+          {/* Window header */}
+
           <div className="relative flex flex-col gap-4 border-b border-[#8dfb56]/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <div className="flex gap-2">
                 <span className="h-3 w-3 rounded-full bg-[#ff675f]" />
+
                 <span className="h-3 w-3 rounded-full bg-[#ffbd45]" />
+
                 <span className="h-3 w-3 rounded-full bg-[#38d890]" />
               </div>
 
@@ -1239,25 +1929,47 @@ function QuizResult({
               </p>
             </div>
 
-            <span
-              className="rounded-lg border px-3 py-1.5 font-terminal text-[9px] font-black uppercase tracking-[0.1em]"
-              style={{
-                borderColor: `${result.accent}40`,
-                backgroundColor: `${result.accent}12`,
-                color:
-                  result.accent,
-              }}
-            >
-              {result.label}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {newPersonalBest && (
+                <span className="rounded-lg border border-[#ffbd59]/30 bg-[#ffbd59]/8 px-3 py-1.5 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-[#ffbd59]">
+                  ★ New Personal Best
+                </span>
+              )}
+
+              <span
+                className="rounded-lg border px-3 py-1.5 font-terminal text-[9px] font-black uppercase tracking-[0.1em]"
+                style={{
+                  borderColor:
+                    `${result.accent}40`,
+
+                  backgroundColor:
+                    `${result.accent}12`,
+
+                  color:
+                    result.accent,
+                }}
+              >
+                {
+                  result.label
+                }
+              </span>
+            </div>
           </div>
+
+          {/* =================================================
+              MAIN SCORE
+          ================================================= */}
 
           <div className="relative p-6 text-center sm:p-9">
             <div
               className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border text-3xl"
               style={{
-                borderColor: `${result.accent}45`,
-                backgroundColor: `${result.accent}12`,
+                borderColor:
+                  `${result.accent}45`,
+
+                backgroundColor:
+                  `${result.accent}12`,
+
                 color:
                   result.accent,
               }}
@@ -1270,19 +1982,28 @@ function QuizResult({
             </p>
 
             <h1 className="mt-3 text-4xl font-black sm:text-5xl">
-              {result.title}
+              {
+                result.title
+              }
             </h1>
 
             <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-400">
               You completed the{" "}
               <span className="font-black text-white">
-                {selectedDifficulty}
+                {
+                  selectedDifficulty
+                }
               </span>{" "}
-              {quiz.category}{" "}
-              {quizMode === "daily"
+              {
+                quiz.category
+              }{" "}
+              {quizMode ===
+              "daily"
                 ? "daily mission."
                 : "quiz session."}
             </p>
+
+            {/* Score circle */}
 
             <div className="mx-auto mt-8 flex h-44 w-44 items-center justify-center rounded-full border-8 border-white/5">
               <div className="text-center">
@@ -1293,14 +2014,31 @@ function QuizResult({
                       result.accent,
                   }}
                 >
-                  {percentage}%
+                  {
+                    percentage
+                  }
+                  %
                 </p>
 
                 <p className="mt-2 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-500">
                   accuracy
                 </p>
+
+                <p className="mt-2 text-xs font-black text-white">
+                  {
+                    correctAnswers
+                  }
+                  /
+                  {
+                    totalQuestions
+                  }
+                </p>
               </div>
             </div>
+
+            {/* =================================================
+                RESULT METRICS
+            ================================================= */}
 
             <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <ResultMetric
@@ -1328,37 +2066,73 @@ function QuizResult({
               />
 
               <ResultMetric
-                label="Best"
-                value={`${bestScore}/${totalQuestions}`}
+                label="Personal Best"
+                value={`${bestPercentage}%`}
                 accent="#65d8ff"
               />
             </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {/* =================================================
+                XP
+            ================================================= */}
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <RewardCard
-                icon={FaBolt}
+                icon={
+                  FaBolt
+                }
                 value={`+${earnedXp} XP`}
-                label="Quiz experience"
+                label="Quiz XP"
                 accent="#8dfb56"
               />
 
               <RewardCard
-                icon={FaFire}
+                icon={
+                  FaFire
+                }
                 value={`${updatedPlayerProfile?.streak || 0}d`}
-                label="Current streak"
+                label="Current Streak"
                 accent="#ffad55"
+              />
+
+              <RewardCard
+                icon={
+                  FaStar
+                }
+                value={`+${dailyBonusXp} XP`}
+                label="Daily Bonus"
+                accent="#ffbd59"
+              />
+
+              <RewardCard
+                icon={
+                  FaTrophy
+                }
+                value={`+${achievementBonusXp} XP`}
+                label="Badge Bonus"
+                accent="#65d8ff"
               />
             </div>
 
-            {dailyBonusXp > 0 && (
-              <RewardCard
-                icon={FaStar}
-                value={`+${dailyBonusXp} XP`}
-                label="Daily mission bonus"
-                accent="#ffbd59"
-                className="mt-3"
-              />
-            )}
+            {/* Total XP */}
+
+            <div className="mt-3 rounded-xl border border-[#8dfb56]/20 bg-[#8dfb56]/5 p-4">
+              <p className="font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">
+                total_session_reward
+              </p>
+
+              <p className="mt-2 font-terminal text-2xl font-black text-[#8dfb56]">
+                +
+                {
+                  totalXpEarned
+                }{" "}
+                XP
+              </p>
+            </div>
+
+            {/* =================================================
+                PROFILE PROGRESS
+            ================================================= */}
 
             {updatedPlayerProfile && (
               <PlayerProgress
@@ -1367,6 +2141,25 @@ function QuizResult({
                 }
               />
             )}
+
+            {/* =================================================
+                MASTERY
+            ================================================= */}
+
+            {categoryMastery && (
+              <MasteryProgress
+                category={
+                  quiz.category
+                }
+                mastery={
+                  categoryMastery
+                }
+              />
+            )}
+
+            {/* =================================================
+                NEW ACHIEVEMENTS
+            ================================================= */}
 
             {newlyUnlockedAchievements.length >
               0 && (
@@ -1377,9 +2170,67 @@ function QuizResult({
               />
             )}
 
+            {/* =================================================
+                NEXT CHALLENGE
+            ================================================= */}
+
+            {quizMode !==
+              "daily" &&
+              nextQuiz && (
+                <div className="mt-6 rounded-xl border border-[#65d8ff]/20 bg-[#65d8ff]/5 p-5 text-left">
+                  <p className="font-terminal text-[9px] font-black uppercase tracking-[0.14em] text-[#65d8ff]">
+                    &gt; next_challenge
+                  </p>
+
+                  <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 className="text-lg font-black">
+                        {
+                          nextQuiz.category
+                        }
+                      </h3>
+
+                      <p className="mt-2 max-w-xl text-xs leading-6 text-slate-500">
+                        {nextQuiz.description ||
+                          "Continue your frontend learning journey with the next challenge."}
+                      </p>
+                    </div>
+
+                    {typeof startQuiz ===
+                      "function" && (
+                      <motion.button
+                        type="button"
+                        onClick={() =>
+                          startQuiz(
+                            nextQuiz,
+                          )
+                        }
+                        whileHover={{
+                          x: 3,
+                        }}
+                        whileTap={{
+                          scale:
+                            0.97,
+                        }}
+                        className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#65d8ff]/30 bg-[#65d8ff]/8 px-5 py-3 font-terminal text-[10px] font-black uppercase tracking-[0.08em] text-[#65d8ff]"
+                      >
+                        Next Challenge
+
+                        <FaArrowRight />
+                      </motion.button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            {/* =================================================
+                ACTIONS
+            ================================================= */}
+
             <div
               className={`mt-8 grid gap-3 ${
-                quizMode === "daily"
+                quizMode ===
+                "daily"
                   ? "sm:grid-cols-2"
                   : "sm:grid-cols-3"
               }`}
@@ -1395,7 +2246,7 @@ function QuizResult({
                 >
                   <FaRedo />
 
-                  Restart
+                  Retry
                 </button>
               )}
 
@@ -1403,7 +2254,9 @@ function QuizResult({
                 type="button"
                 onClick={() =>
                   setShowReview(
-                    (previous) =>
+                    (
+                      previous,
+                    ) =>
                       !previous,
                   )
                 }
@@ -1416,7 +2269,9 @@ function QuizResult({
 
               <button
                 type="button"
-                onClick={goHome}
+                onClick={
+                  goHome
+                }
                 className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-4 font-terminal text-xs font-black uppercase tracking-[0.08em] text-slate-300"
               >
                 <FaHome />
@@ -1427,35 +2282,57 @@ function QuizResult({
           </div>
         </motion.section>
 
+        {/* =================================================
+            ANSWER REVIEW
+        ================================================= */}
+
         <AnimatePresence>
           {showReview && (
             <motion.section
               initial={{
-                opacity: 0,
-                y: 24,
+                opacity:
+                  0,
+                y:
+                  24,
               }}
               animate={{
-                opacity: 1,
-                y: 0,
+                opacity:
+                  1,
+                y:
+                  0,
               }}
               exit={{
-                opacity: 0,
-                y: 20,
+                opacity:
+                  0,
+                y:
+                  20,
               }}
               className="terminal-panel mt-7 rounded-2xl p-5 sm:p-7"
             >
               <AnswerReview
-                answers={
-                  answers
-                }
+  answers={
+    answers
+  }
+
+  onPracticeMistakes={
+    quizMode !== "daily"
+      ? practiceMistakes
+      : undefined
+  }
               />
             </motion.section>
           )}
         </AnimatePresence>
       </div>
 
+      {/* ===================================================
+          LEVEL UP
+      =================================================== */}
+
       <LevelUpOverlay
-        open={levelUpOpen}
+        open={
+          levelUpOpen
+        }
         level={
           updatedPlayerProfile?.level ||
           previousPlayerLevel ||
@@ -1475,6 +2352,10 @@ function QuizResult({
   );
 }
 
+/* =========================================================
+   RESULT METRIC
+========================================================= */
+
 function ResultMetric({
   label,
   value,
@@ -1485,7 +2366,8 @@ function ResultMetric({
       <p
         className="font-terminal text-2xl font-black"
         style={{
-          color: accent,
+          color:
+            accent,
         }}
       >
         {value}
@@ -1498,6 +2380,10 @@ function ResultMetric({
   );
 }
 
+/* =========================================================
+   REWARD
+========================================================= */
+
 function RewardCard({
   icon: Icon,
   value,
@@ -1507,28 +2393,32 @@ function RewardCard({
 }) {
   return (
     <div
-      className={`flex items-center justify-center gap-3 rounded-xl border bg-white/[0.025] px-5 py-4 ${className}`}
+      className={`flex items-center justify-center gap-3 rounded-xl border bg-white/[0.025] px-4 py-4 ${className}`}
       style={{
-        borderColor: `${accent}35`,
+        borderColor:
+          `${accent}35`,
       }}
     >
       <Icon
+        className="shrink-0"
         style={{
-          color: accent,
+          color:
+            accent,
         }}
       />
 
-      <div className="text-left">
+      <div className="min-w-0 text-left">
         <p
-          className="font-terminal text-lg font-black"
+          className="font-terminal text-base font-black"
           style={{
-            color: accent,
+            color:
+              accent,
           }}
         >
           {value}
         </p>
 
-        <p className="mt-1 font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-600">
+        <p className="mt-1 font-terminal text-[8px] font-black uppercase tracking-[0.1em] text-slate-600">
           {label}
         </p>
       </div>
@@ -1536,11 +2426,33 @@ function RewardCard({
   );
 }
 
+/* =========================================================
+   PLAYER PROGRESS
+========================================================= */
+
 function PlayerProgress({
   profile,
 }) {
+  const totalXp =
+    Number(
+      profile?.xp,
+    ) || 0;
+
+  const level =
+    Number(
+      profile?.level,
+    ) || 1;
+
   const currentXp =
-    profile.xp % 100;
+    totalXp %
+    100;
+
+  const remaining =
+    currentXp === 0 &&
+    totalXp > 0
+      ? 100
+      : 100 -
+        currentXp;
 
   return (
     <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.025] p-5 text-left">
@@ -1552,12 +2464,12 @@ function PlayerProgress({
 
           <p className="mt-2 text-lg font-black">
             Level{" "}
-            {profile.level}
+            {level}
           </p>
         </div>
 
         <span className="font-terminal text-xs font-black text-[#8dfb56]">
-          {profile.xp} total XP
+          {totalXp} total XP
         </span>
       </div>
 
@@ -1567,14 +2479,96 @@ function PlayerProgress({
             width: 0,
           }}
           animate={{
-            width: `${currentXp}%`,
+            width:
+              `${currentXp}%`,
+          }}
+          transition={{
+            duration:
+              0.7,
           }}
           className="h-full bg-[#8dfb56]"
         />
       </div>
+
+      <p className="mt-3 text-xs text-slate-500">
+        {remaining} XP until
+        the next level.
+      </p>
     </div>
   );
 }
+
+/* =========================================================
+   MASTERY
+========================================================= */
+
+function MasteryProgress({
+  category,
+  mastery,
+}) {
+  const progress =
+    Number(
+      mastery?.progress,
+    ) || 0;
+
+  return (
+    <div className="mt-5 rounded-xl border border-[#65d8ff]/20 bg-[#65d8ff]/5 p-5 text-left">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="font-terminal text-[9px] font-black uppercase tracking-[0.14em] text-[#65d8ff]">
+            &gt; category_mastery
+          </p>
+
+          <h3 className="mt-2 text-lg font-black">
+            {category}
+          </h3>
+        </div>
+
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#65d8ff]/10 text-[#65d8ff]">
+          <FaMedal />
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <span className="font-terminal text-[9px] font-black uppercase tracking-wider text-slate-500">
+          Mastery
+        </span>
+
+        <span className="font-terminal text-xs font-black text-[#65d8ff]">
+          {progress}%
+        </span>
+      </div>
+
+      <div className="mt-3 h-2 overflow-hidden rounded-sm bg-white/5">
+        <motion.div
+          initial={{
+            width:
+              0,
+          }}
+          animate={{
+            width:
+              `${progress}%`,
+          }}
+          transition={{
+            duration:
+              0.75,
+          }}
+          className="h-full bg-[#65d8ff]"
+        />
+      </div>
+
+      <p className="mt-3 text-xs leading-5 text-slate-500">
+        {mastery?.unlocked
+          ? `${category} Master badge unlocked.`
+          : `Reach 80% accuracy to unlock the ${category} Master badge.`}
+      </p>
+    </div>
+  );
+}
+
+/* =========================================================
+   NEW ACHIEVEMENTS
+========================================================= */
 
 function UnlockedAchievements({
   achievements,
@@ -1585,9 +2579,15 @@ function UnlockedAchievements({
         &gt; badge_unlocked
       </p>
 
+      <h3 className="mt-2 text-lg font-black">
+        New achievements
+      </h3>
+
       <div className="mt-4 space-y-3">
         {achievements.map(
-          (achievement) => {
+          (
+            achievement,
+          ) => {
             const Icon =
               achievementIcons[
                 achievement.icon
@@ -1601,19 +2601,34 @@ function UnlockedAchievements({
                 }
                 className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3"
               >
-                <Icon className="text-[#ffbd59]" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ffbd59]/10">
+                  <Icon className="text-[#ffbd59]" />
+                </div>
 
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-black">
                     {
                       achievement.title
                     }
                   </p>
 
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
                     {
                       achievement.description
                     }
+                  </p>
+                </div>
+
+                <div className="shrink-0 text-right">
+                  <p className="font-terminal text-[9px] font-black uppercase text-[#ffbd59]">
+                    Unlocked
+                  </p>
+
+                  <p className="mt-1 text-[9px] text-slate-500">
+                    +
+                    {achievement.reward ||
+                      0}{" "}
+                    XP
                   </p>
                 </div>
               </div>
@@ -1624,6 +2639,10 @@ function UnlockedAchievements({
     </div>
   );
 }
+
+/* =========================================================
+   EMPTY QUIZ
+========================================================= */
 
 function EmptyQuizState({
   goHome,
@@ -1643,12 +2662,15 @@ function EmptyQuizState({
 
         <p className="mt-3 text-sm leading-7 text-slate-400">
           No questions match the
-          current quiz configuration.
+          current quiz
+          configuration.
         </p>
 
         <button
           type="button"
-          onClick={goHome}
+          onClick={
+            goHome
+          }
           className="mt-6 rounded-xl bg-[#8dfb56] px-6 py-3.5 font-terminal text-xs font-black uppercase tracking-[0.08em] text-[#091206]"
         >
           Return home
@@ -1658,48 +2680,72 @@ function EmptyQuizState({
   );
 }
 
+/* =========================================================
+   RESULT STATUS
+========================================================= */
+
 function getResultStatus(
   percentage,
 ) {
-  if (percentage === 100) {
+  if (
+    percentage ===
+    100
+  ) {
     return {
       title:
         "Perfect compilation",
+
       label:
         "Perfect",
+
       accent:
         "#8dfb56",
     };
   }
 
-  if (percentage >= 80) {
+  if (
+    percentage >=
+    80
+  ) {
     return {
       title:
         "Excellent execution",
+
       label:
         "Excellent",
+
       accent:
         "#8dfb56",
     };
   }
 
-  if (percentage >= 60) {
+  if (
+    percentage >=
+    60
+  ) {
     return {
       title:
         "Session passed",
+
       label:
         "Passed",
+
       accent:
         "#65d8ff",
     };
   }
 
-  if (percentage >= 40) {
+  if (
+    percentage >=
+    40
+  ) {
     return {
       title:
         "More practice required",
+
       label:
         "Practice",
+
       accent:
         "#ffbd59",
     };
@@ -1708,8 +2754,10 @@ function getResultStatus(
   return {
     title:
       "Session failed",
+
     label:
       "Retry",
+
     accent:
       "#ff817a",
   };

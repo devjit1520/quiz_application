@@ -9,488 +9,158 @@ import {
 } from "framer-motion";
 
 import {
+  FaBookOpen,
   FaCheck,
-  FaChevronDown,
+  FaCheckCircle,
   FaCode,
+  FaExclamationTriangle,
   FaFilter,
-  FaTerminal,
+  FaGraduationCap,
+  FaLightbulb,
+  FaRedo,
   FaTimes,
 } from "react-icons/fa";
 
-const filterOptions = [
+import {
+  getQuestionLearningData,
+} from "../../utils/questionLearning";
+
+/* =========================================================
+   FILTERS
+========================================================= */
+
+const filters = [
   {
-    value: "all",
-    label: "All answers",
+    id: "all",
+    label: "All",
   },
   {
-    value: "correct",
-    label: "Correct only",
+    id: "correct",
+    label: "Correct",
   },
   {
-    value: "incorrect",
-    label: "Incorrect only",
+    id: "wrong",
+    label: "Wrong",
   },
   {
-    value: "skipped",
-    label: "Skipped only",
+    id: "skipped",
+    label: "Skipped",
   },
 ];
 
-function AnswerReview({
-  answers = [],
-}) {
-  const [filter, setFilter] =
-    useState("all");
+/* =========================================================
+   GET ANSWER STATUS
+========================================================= */
 
-  const [
-    filterMenuOpen,
-    setFilterMenuOpen,
-  ] = useState(false);
-
-  const statistics = useMemo(
-    () =>
-      calculateReviewStats(
-        answers,
-      ),
-    [answers],
-  );
-
-  const filteredAnswers =
-    useMemo(() => {
-      if (filter === "all") {
-        return answers;
-      }
-
-      if (filter === "correct") {
-        return answers.filter(
-          (answer) =>
-            answer.isCorrect,
-        );
-      }
-
-      if (filter === "incorrect") {
-        return answers.filter(
-          (answer) =>
-            answer.selectedAnswer !==
-              null &&
-            answer.selectedAnswer !==
-              undefined &&
-            !answer.isCorrect,
-        );
-      }
-
-      if (filter === "skipped") {
-        return answers.filter(
-          (answer) =>
-            answer.selectedAnswer ===
-              null ||
-            answer.selectedAnswer ===
-              undefined,
-        );
-      }
-
-      return answers;
-    }, [answers, filter]);
-
-  const selectedFilter =
-    filterOptions.find(
-      (option) =>
-        option.value === filter,
-    ) || filterOptions[0];
-
-  if (answers.length === 0) {
-    return <EmptyReview />;
+function getAnswerStatus(
+  answer,
+) {
+  if (
+    answer?.selectedAnswer ===
+      null ||
+    answer?.selectedAnswer ===
+      undefined ||
+    answer?.selectedAnswer ===
+      ""
+  ) {
+    return "skipped";
   }
 
-  return (
-    <div>
-      {/* Header */}
-      <div className="flex flex-col gap-5 border-b border-white/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="flex items-center gap-2 font-terminal text-[10px] font-black uppercase tracking-[0.16em] text-[#8dfb56]">
-            <FaTerminal />
+  if (
+    answer?.isCorrect
+  ) {
+    return "correct";
+  }
 
-            answer_review.log
-          </p>
-
-          <h2 className="mt-3 text-2xl font-black text-white sm:text-3xl">
-            Answer inspection
-          </h2>
-
-          <p className="mt-3 max-w-xl text-sm leading-7 text-slate-400">
-            Compare your submitted answers
-            with the correct values and review
-            questions that need more practice.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          <ReviewSummary
-            label="Correct"
-            value={
-              statistics.correct
-            }
-            accent="#38d890"
-          />
-
-          <ReviewSummary
-            label="Incorrect"
-            value={
-              statistics.incorrect
-            }
-            accent="#ff817a"
-          />
-
-          <ReviewSummary
-            label="Skipped"
-            value={
-              statistics.skipped
-            }
-            accent="#ffbd59"
-          />
-        </div>
-      </div>
-
-      {/* Toolbar */}
-      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-terminal text-xs font-bold text-slate-500">
-          &gt; displaying{" "}
-          <span className="text-[#8dfb56]">
-            {
-              filteredAnswers.length
-            }
-          </span>{" "}
-          of{" "}
-          <span className="text-white">
-            {answers.length}
-          </span>{" "}
-          records
-        </p>
-
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() =>
-              setFilterMenuOpen(
-                (previous) =>
-                  !previous,
-              )
-            }
-            className="flex min-w-48 items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3 font-terminal text-xs font-black uppercase tracking-[0.08em] text-slate-300 transition hover:border-[#65d8ff]/30 hover:text-[#65d8ff]"
-          >
-            <span className="flex items-center gap-2">
-              <FaFilter />
-
-              {
-                selectedFilter.label
-              }
-            </span>
-
-            <motion.span
-              animate={{
-                rotate:
-                  filterMenuOpen
-                    ? 180
-                    : 0,
-              }}
-            >
-              <FaChevronDown />
-            </motion.span>
-          </button>
-
-          <AnimatePresence>
-            {filterMenuOpen && (
-              <motion.div
-                initial={{
-                  opacity: 0,
-                  y: -8,
-                  scale: 0.96,
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  scale: 1,
-                }}
-                exit={{
-                  opacity: 0,
-                  y: -8,
-                  scale: 0.96,
-                }}
-                className="absolute right-0 top-full z-30 mt-2 w-full overflow-hidden rounded-xl border border-[#65d8ff]/20 bg-[#0d1109] p-1.5 shadow-2xl"
-              >
-                {filterOptions.map(
-                  (option) => (
-                    <button
-                      key={
-                        option.value
-                      }
-                      type="button"
-                      onClick={() => {
-                        setFilter(
-                          option.value,
-                        );
-
-                        setFilterMenuOpen(
-                          false,
-                        );
-                      }}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 font-terminal text-xs font-black transition ${
-                        filter ===
-                        option.value
-                          ? "bg-[#65d8ff]/10 text-[#65d8ff]"
-                          : "text-slate-400 hover:bg-white/5 hover:text-white"
-                      }`}
-                    >
-                      {
-                        option.label
-                      }
-
-                      {filter ===
-                        option.value && (
-                        <FaCheck />
-                      )}
-                    </button>
-                  ),
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
-      {/* Answer records */}
-      {filteredAnswers.length ===
-      0 ? (
-        <NoFilteredAnswers />
-      ) : (
-        <div className="mt-6 space-y-4">
-          {filteredAnswers.map(
-            (
-              answer,
-              index,
-            ) => (
-              <AnswerRecord
-                key={
-                  answer.questionId ||
-                  `${answer.question}-${index}`
-                }
-                answer={answer}
-                index={index}
-              />
-            ),
-          )}
-        </div>
-      )}
-    </div>
-  );
+  return "wrong";
 }
 
-function AnswerRecord({
-  answer,
-  index,
-}) {
-  const skipped =
-    answer.selectedAnswer ===
-      null ||
-    answer.selectedAnswer ===
-      undefined;
+/* =========================================================
+   STATUS DESIGN
+========================================================= */
 
-  const status = skipped
-    ? {
-        label: "Skipped",
-        command:
-          "no_answer_received",
-        accent: "#ffbd59",
-        icon: FaTerminal,
-      }
-    : answer.isCorrect
-      ? {
-          label: "Correct",
-          command:
-            "answer_validated",
-          accent: "#38d890",
-          icon: FaCheck,
-        }
-      : {
-          label: "Incorrect",
-          command:
-            "answer_rejected",
-          accent: "#ff817a",
-          icon: FaTimes,
-        };
+function getStatusDesign(
+  status,
+) {
+  if (
+    status === "correct"
+  ) {
+    return {
+      label: "Correct",
 
-  const StatusIcon =
-    status.icon;
+      icon: FaCheck,
 
-  return (
-    <motion.article
-      initial={{
-        opacity: 0,
-        y: 16,
-      }}
-      whileInView={{
-        opacity: 1,
-        y: 0,
-      }}
-      viewport={{
-        once: true,
-      }}
-      transition={{
-        delay:
-          Math.min(
-            index * 0.05,
-            0.3,
-          ),
-      }}
-      className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]"
-    >
-      <div
-        className="absolute inset-y-0 left-0 w-[3px]"
-        style={{
-          backgroundColor:
-            status.accent,
-        }}
-      />
+      border:
+        "border-[#38d890]/25",
 
-      <div className="p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-4">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"
-              style={{
-                borderColor: `${status.accent}40`,
-                backgroundColor: `${status.accent}12`,
-                color:
-                  status.accent,
-              }}
-            >
-              <StatusIcon />
-            </div>
+      background:
+        "bg-[#38d890]/[0.045]",
 
-            <div className="min-w-0">
-              <p className="font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-600">
-                &gt; question_
-                {index + 1}
-              </p>
+      iconBackground:
+        "bg-[#38d890]/10",
 
-              <h3 className="mt-2 text-base font-black leading-7 text-white sm:text-lg">
-                {answer.question}
-              </h3>
-            </div>
-          </div>
+      text:
+        "text-[#38d890]",
+    };
+  }
 
-          <span
-            className="shrink-0 rounded-lg border px-3 py-1.5 font-terminal text-[9px] font-black uppercase tracking-[0.1em]"
-            style={{
-              borderColor: `${status.accent}35`,
-              backgroundColor: `${status.accent}10`,
-              color:
-                status.accent,
-            }}
-          >
-            {status.label}
-          </span>
-        </div>
+  if (
+    status === "wrong"
+  ) {
+    return {
+      label:
+        "Incorrect",
 
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <AnswerValue
-            label="Your answer"
-            value={
-              skipped
-                ? "No answer submitted"
-                : answer.selectedAnswer
-            }
-            accent={
-              answer.isCorrect
-                ? "#38d890"
-                : skipped
-                  ? "#ffbd59"
-                  : "#ff817a"
-            }
-            valid={
-              answer.isCorrect
-            }
-          />
+      icon: FaTimes,
 
-          <AnswerValue
-            label="Correct answer"
-            value={
-              answer.correctAnswer
-            }
-            accent="#38d890"
-            valid
-          />
-        </div>
+      border:
+        "border-[#ff675f]/25",
 
-        <div
-          className="mt-5 rounded-lg border px-4 py-3 font-terminal text-[10px] font-bold leading-6"
-          style={{
-            borderColor: `${status.accent}25`,
-            backgroundColor: `${status.accent}08`,
-            color:
-              status.accent,
-          }}
-        >
-          &gt; {status.command}
-        </div>
-      </div>
-    </motion.article>
-  );
+      background:
+        "bg-[#ff675f]/[0.045]",
+
+      iconBackground:
+        "bg-[#ff675f]/10",
+
+      text:
+        "text-[#ff817a]",
+    };
+  }
+
+  return {
+    label:
+      "Skipped",
+
+    icon:
+      FaExclamationTriangle,
+
+    border:
+      "border-[#ffbd59]/25",
+
+    background:
+      "bg-[#ffbd59]/[0.045]",
+
+    iconBackground:
+      "bg-[#ffbd59]/10",
+
+    text:
+      "text-[#ffbd59]",
+  };
 }
 
-function AnswerValue({
-  label,
+/* =========================================================
+   SUMMARY
+========================================================= */
+
+function SummaryCard({
   value,
-  accent,
-  valid = false,
-}) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-black/20 p-4">
-      <p className="font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-slate-600">
-        {label}
-      </p>
-
-      <div className="mt-3 flex items-start gap-3">
-        <div
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-[10px]"
-          style={{
-            borderColor: `${accent}35`,
-            backgroundColor: `${accent}10`,
-            color: accent,
-          }}
-        >
-          {valid ? (
-            <FaCheck />
-          ) : (
-            <FaTimes />
-          )}
-        </div>
-
-        <p
-          className="break-words text-sm font-bold leading-6"
-          style={{
-            color: accent,
-          }}
-        >
-          {String(
-            value ||
-              "No value",
-          )}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ReviewSummary({
   label,
-  value,
   accent,
 }) {
   return (
-    <div className="min-w-20 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-3 text-center">
+    <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4 text-center">
       <p
-        className="font-terminal text-xl font-black"
+        className="font-terminal text-2xl font-black"
         style={{
           color: accent,
         }}
@@ -498,79 +168,743 @@ function ReviewSummary({
         {value}
       </p>
 
-      <p className="mt-1 font-terminal text-[8px] font-black uppercase tracking-[0.1em] text-slate-600">
+      <p className="mt-2 font-terminal text-[8px] font-black uppercase tracking-[0.12em] text-slate-600">
         {label}
       </p>
     </div>
   );
 }
 
-function EmptyReview() {
+/* =========================================================
+   REVIEW CARD
+========================================================= */
+
+function ReviewCard({
+  answer,
+  index,
+}) {
+  const status =
+    getAnswerStatus(
+      answer,
+    );
+
+  const design =
+    getStatusDesign(
+      status,
+    );
+
+  const StatusIcon =
+    design.icon;
+
+  /* =======================================================
+     PHASE 13 LEARNING DATA
+  ======================================================= */
+
+  const learning =
+    useMemo(
+      () =>
+        getQuestionLearningData({
+          question:
+            answer?.question,
+
+          correctAnswer:
+            answer
+              ?.correctAnswer,
+
+          explanation:
+            answer
+              ?.explanation,
+
+          learningNote:
+            answer
+              ?.learningNote,
+
+          concept:
+            answer?.concept,
+        }),
+      [answer],
+    );
+
   return (
-    <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.025] px-6 py-12 text-center">
-      <FaCode className="mx-auto text-3xl text-slate-600" />
+    <motion.article
+      layout
+      initial={{
+        opacity: 0,
+        y: 14,
+      }}
+      animate={{
+        opacity: 1,
+        y: 0,
+      }}
+      exit={{
+        opacity: 0,
+        scale: 0.98,
+      }}
+      transition={{
+        duration: 0.25,
+      }}
+      className={`
+        overflow-hidden
+        rounded-2xl
+        border
+        ${design.border}
+        ${design.background}
+      `}
+    >
+      {/* =================================================
+          HEADER
+      ================================================= */}
 
-      <p className="mt-4 font-terminal text-xs font-black uppercase tracking-[0.14em] text-slate-600">
-        review_data_missing
-      </p>
+      <div className="flex flex-col gap-4 border-b border-white/10 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <div
+            className={`
+              flex
+              h-10
+              w-10
+              shrink-0
+              items-center
+              justify-center
+              rounded-xl
+              ${design.iconBackground}
+              ${design.text}
+            `}
+          >
+            <StatusIcon />
+          </div>
 
-      <h3 className="mt-3 text-xl font-black text-white">
-        No answers available
-      </h3>
+          <div className="min-w-0">
+            <p className="font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-600">
+              question_
+              {index + 1}
+            </p>
 
-      <p className="mt-2 text-sm text-slate-500">
-        Answer records could not be
-        generated for this session.
-      </p>
-    </div>
+            <h3 className="mt-2 text-base font-black leading-7 text-white sm:text-lg">
+              {
+                answer.question
+              }
+            </h3>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {answer?.difficulty && (
+            <span className="rounded-lg border border-[#c8a5ff]/20 bg-[#c8a5ff]/7 px-2.5 py-1.5 font-terminal text-[8px] font-black uppercase tracking-[0.08em] text-[#c8a5ff]">
+              {
+                answer.difficulty
+              }
+            </span>
+          )}
+
+          <span
+            className={`
+              rounded-lg
+              border
+              px-2.5
+              py-1.5
+              font-terminal
+              text-[8px]
+              font-black
+              uppercase
+              tracking-[0.08em]
+              ${design.border}
+              ${design.text}
+            `}
+          >
+            {design.label}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-5">
+        {/* =================================================
+            CONCEPT
+        ================================================= */}
+
+        <div className="mb-4 flex items-center gap-2">
+          <FaGraduationCap className="text-[#c8a5ff]" />
+
+          <p className="font-terminal text-[9px] font-black uppercase tracking-[0.1em] text-[#c8a5ff]">
+            Concept:{" "}
+            {learning.concept}
+          </p>
+        </div>
+
+        {/* =================================================
+            ANSWERS
+        ================================================= */}
+
+        <div className="grid gap-3 md:grid-cols-2">
+          {/* User Answer */}
+
+          <div
+            className={`
+              rounded-xl
+              border
+              p-4
+
+              ${
+                status ===
+                "correct"
+                  ? "border-[#38d890]/20 bg-[#38d890]/5"
+                  : status ===
+                      "wrong"
+                    ? "border-[#ff675f]/20 bg-[#ff675f]/5"
+                    : "border-[#ffbd59]/20 bg-[#ffbd59]/5"
+              }
+            `}
+          >
+            <p className="font-terminal text-[8px] font-black uppercase tracking-[0.12em] text-slate-600">
+              your_answer
+            </p>
+
+            <div className="mt-3 flex items-start gap-2">
+              {status ===
+              "correct" ? (
+                <FaCheckCircle className="mt-1 shrink-0 text-[#38d890]" />
+              ) : status ===
+                "wrong" ? (
+                <FaTimes className="mt-1 shrink-0 text-[#ff817a]" />
+              ) : (
+                <FaExclamationTriangle className="mt-1 shrink-0 text-[#ffbd59]" />
+              )}
+
+              <p
+                className={`text-sm font-bold leading-6 ${
+                  status ===
+                  "correct"
+                    ? "text-[#38d890]"
+                    : status ===
+                        "wrong"
+                      ? "text-[#ff817a]"
+                      : "text-[#ffbd59]"
+                }`}
+              >
+                {status ===
+                "skipped"
+                  ? "No answer submitted"
+                  : answer.selectedAnswer}
+              </p>
+            </div>
+          </div>
+
+          {/* Correct Answer */}
+
+          <div className="rounded-xl border border-[#38d890]/20 bg-[#38d890]/5 p-4">
+            <p className="font-terminal text-[8px] font-black uppercase tracking-[0.12em] text-slate-600">
+              correct_answer
+            </p>
+
+            <div className="mt-3 flex items-start gap-2">
+              <FaCheck className="mt-1 shrink-0 text-[#38d890]" />
+
+              <p className="text-sm font-bold leading-6 text-[#38d890]">
+                {
+                  answer.correctAnswer
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* =================================================
+            EXPLANATION
+        ================================================= */}
+
+        <div className="mt-4 rounded-xl border border-[#65d8ff]/20 bg-[#65d8ff]/[0.045] p-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#65d8ff]/10">
+              <FaLightbulb className="text-[#65d8ff]" />
+            </div>
+
+            <div>
+              <p className="font-terminal text-[8px] font-black uppercase tracking-[0.12em] text-[#65d8ff]">
+                why_this_is_correct
+              </p>
+
+              <p className="mt-2 text-xs leading-6 text-slate-300">
+                {
+                  learning.explanation
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* =================================================
+            LEARNING NOTE
+        ================================================= */}
+
+        <div className="mt-3 rounded-xl border border-[#ffbd59]/20 bg-[#ffbd59]/[0.04] p-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ffbd59]/10">
+              <FaBookOpen className="text-[#ffbd59]" />
+            </div>
+
+            <div>
+              <p className="font-terminal text-[8px] font-black uppercase tracking-[0.12em] text-[#ffbd59]">
+                learning_note
+              </p>
+
+              <p className="mt-2 text-xs leading-6 text-slate-400">
+                {
+                  learning.learningNote
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.article>
   );
 }
 
-function NoFilteredAnswers() {
-  return (
-    <div className="mt-6 rounded-xl border border-dashed border-white/10 bg-white/[0.025] px-6 py-10 text-center">
-      <FaFilter className="mx-auto text-2xl text-slate-600" />
+/* =========================================================
+   ANSWER REVIEW
+========================================================= */
 
-      <h3 className="mt-4 text-lg font-black text-white">
-        No matching answers
-      </h3>
+function AnswerReview({
+  answers = [],
+  onPracticeMistakes,
+}) {
+  const [
+    activeFilter,
+    setActiveFilter,
+  ] =
+    useState("all");
 
-      <p className="mt-2 text-sm text-slate-500">
-        Select another review filter to
-        display answer records.
-      </p>
-    </div>
-  );
-}
+  /* =======================================================
+     NORMALIZE
+  ======================================================= */
 
-function calculateReviewStats(
-  answers,
-) {
-  return answers.reduce(
-    (statistics, answer) => {
+  const normalizedAnswers =
+    useMemo(() => {
+      return Array.isArray(
+        answers,
+      )
+        ? answers
+        : [];
+    }, [answers]);
+
+  /* =======================================================
+     STATISTICS
+  ======================================================= */
+
+  const stats =
+    useMemo(() => {
+      const correct =
+        normalizedAnswers.filter(
+          (answer) =>
+            getAnswerStatus(
+              answer,
+            ) ===
+            "correct",
+        ).length;
+
+      const wrong =
+        normalizedAnswers.filter(
+          (answer) =>
+            getAnswerStatus(
+              answer,
+            ) ===
+            "wrong",
+        ).length;
+
       const skipped =
-        answer.selectedAnswer ===
-          null ||
-        answer.selectedAnswer ===
-          undefined;
+        normalizedAnswers.filter(
+          (answer) =>
+            getAnswerStatus(
+              answer,
+            ) ===
+            "skipped",
+        ).length;
 
-      if (skipped) {
-        statistics.skipped += 1;
-      } else if (
-        answer.isCorrect
+      const total =
+        normalizedAnswers.length;
+
+      const accuracy =
+        total > 0
+          ? Math.round(
+              (correct /
+                total) *
+                100,
+            )
+          : 0;
+
+      return {
+        correct,
+
+        wrong,
+
+        skipped,
+
+        total,
+
+        accuracy,
+
+        mistakes:
+          wrong +
+          skipped,
+      };
+    }, [
+      normalizedAnswers,
+    ]);
+
+  /* =======================================================
+     FILTER
+  ======================================================= */
+
+  const filteredAnswers =
+    useMemo(() => {
+      if (
+        activeFilter ===
+        "all"
       ) {
-        statistics.correct += 1;
-      } else {
-        statistics.incorrect += 1;
+        return normalizedAnswers;
       }
 
-      return statistics;
-    },
-    {
-      correct: 0,
-      incorrect: 0,
-      skipped: 0,
-    },
+      return normalizedAnswers.filter(
+        (answer) =>
+          getAnswerStatus(
+            answer,
+          ) ===
+          activeFilter,
+      );
+    }, [
+      activeFilter,
+      normalizedAnswers,
+    ]);
+
+  /* =======================================================
+     FILTER COUNT
+  ======================================================= */
+
+  const getFilterCount = (
+    filter,
+  ) => {
+    if (
+      filter === "all"
+    ) {
+      return stats.total;
+    }
+
+    if (
+      filter ===
+      "correct"
+    ) {
+      return stats.correct;
+    }
+
+    if (
+      filter === "wrong"
+    ) {
+      return stats.wrong;
+    }
+
+    return stats.skipped;
+  };
+
+  /* =======================================================
+     EMPTY
+  ======================================================= */
+
+  if (
+    normalizedAnswers.length ===
+    0
+  ) {
+    return (
+      <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
+        <FaBookOpen className="mx-auto text-2xl text-slate-600" />
+
+        <p className="mt-4 font-terminal text-[10px] font-black uppercase tracking-[0.12em] text-slate-600">
+          review_data_empty
+        </p>
+
+        <h3 className="mt-2 text-xl font-black text-white">
+          No answers to review
+        </h3>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* =================================================
+          HEADER
+      ================================================= */}
+
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="font-terminal text-[10px] font-black uppercase tracking-[0.16em] text-[#65d8ff]">
+            &gt; answer_review
+          </p>
+
+          <h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">
+            Learn from your
+            session
+          </h2>
+
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
+            Review your answers,
+            understand why the
+            correct option works,
+            study the learning
+            notes and practice
+            mistakes again.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[#8dfb56]/20 bg-[#8dfb56]/5 px-4 py-3 text-right">
+          <p className="font-terminal text-[8px] font-black uppercase tracking-[0.12em] text-slate-600">
+            session_accuracy
+          </p>
+
+          <p className="mt-1 font-terminal text-2xl font-black text-[#8dfb56]">
+            {stats.accuracy}%
+          </p>
+        </div>
+      </div>
+
+      {/* =================================================
+          SUMMARY
+      ================================================= */}
+
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <SummaryCard
+          value={
+            stats.total
+          }
+          label="Questions"
+          accent="#65d8ff"
+        />
+
+        <SummaryCard
+          value={
+            stats.correct
+          }
+          label="Correct"
+          accent="#38d890"
+        />
+
+        <SummaryCard
+          value={
+            stats.wrong
+          }
+          label="Wrong"
+          accent="#ff817a"
+        />
+
+        <SummaryCard
+          value={
+            stats.skipped
+          }
+          label="Skipped"
+          accent="#ffbd59"
+        />
+      </div>
+
+      {/* =================================================
+          FILTERS
+      ================================================= */}
+
+      <div className="mt-6 flex flex-col gap-4 border-y border-white/10 py-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {filters.map(
+            (filter) => {
+              const selected =
+                activeFilter ===
+                filter.id;
+
+              return (
+                <button
+                  key={
+                    filter.id
+                  }
+                  type="button"
+                  onClick={() =>
+                    setActiveFilter(
+                      filter.id,
+                    )
+                  }
+                  className={`
+                    flex
+                    min-h-10
+                    shrink-0
+                    items-center
+                    gap-2
+                    rounded-xl
+                    border
+                    px-4
+                    font-terminal
+                    text-[9px]
+                    font-black
+                    uppercase
+                    tracking-[0.08em]
+                    transition
+
+                    ${
+                      selected
+                        ? `
+                          border-[#65d8ff]/40
+                          bg-[#65d8ff]/10
+                          text-[#65d8ff]
+                        `
+                        : `
+                          border-white/10
+                          bg-white/[0.025]
+                          text-slate-500
+                          hover:border-white/20
+                          hover:text-slate-300
+                        `
+                    }
+                  `}
+                >
+                  <FaFilter />
+
+                  {
+                    filter.label
+                  }
+
+                  <span
+                    className={`
+                      rounded-md
+                      px-1.5
+                      py-0.5
+
+                      ${
+                        selected
+                          ? "bg-[#65d8ff]/15"
+                          : "bg-white/5"
+                      }
+                    `}
+                  >
+                    {getFilterCount(
+                      filter.id,
+                    )}
+                  </span>
+                </button>
+              );
+            },
+          )}
+        </div>
+
+        {stats.mistakes >
+          0 &&
+          typeof onPracticeMistakes ===
+            "function" && (
+            <motion.button
+              type="button"
+              onClick={
+                onPracticeMistakes
+              }
+              whileHover={{
+                scale:
+                  1.02,
+              }}
+              whileTap={{
+                scale:
+                  0.97,
+              }}
+              className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#ffbd59]/30 bg-[#ffbd59]/8 px-4 font-terminal text-[9px] font-black uppercase tracking-[0.08em] text-[#ffbd59]"
+            >
+              <FaRedo />
+
+              Practice{" "}
+              {
+                stats.mistakes
+              }{" "}
+              Mistake
+              {stats.mistakes ===
+              1
+                ? ""
+                : "s"}
+            </motion.button>
+          )}
+      </div>
+
+      {/* =================================================
+          PERFECT
+      ================================================= */}
+
+      {stats.mistakes ===
+        0 && (
+        <div className="mt-5 rounded-xl border border-[#38d890]/25 bg-[#38d890]/5 p-5 text-center">
+          <FaCheckCircle className="mx-auto text-2xl text-[#38d890]" />
+
+          <p className="mt-3 font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-[#38d890]">
+            no_mistakes_detected
+          </p>
+
+          <p className="mt-2 text-sm font-black text-white">
+            Perfect review —
+            every answer was
+            correct.
+          </p>
+        </div>
+      )}
+
+      {/* =================================================
+          COUNT
+      ================================================= */}
+
+      <p className="mt-5 font-terminal text-[9px] font-black uppercase tracking-[0.12em] text-slate-600">
+        &gt; showing_
+        {
+          filteredAnswers.length
+        }
+        _of_
+        {stats.total}
+      </p>
+
+      {/* =================================================
+          CARDS
+      ================================================= */}
+
+      <motion.div
+        layout
+        className="mt-4 space-y-4"
+      >
+        <AnimatePresence
+          mode="popLayout"
+        >
+          {filteredAnswers.map(
+            (
+              answer,
+              index,
+            ) => (
+              <ReviewCard
+                key={
+                  answer.questionId ||
+                  `${answer.question}-${index}`
+                }
+                answer={
+                  answer
+                }
+                index={
+                  index
+                }
+              />
+            ),
+          )}
+        </AnimatePresence>
+      </motion.div>
+
+      {/* =================================================
+          EMPTY FILTER
+      ================================================= */}
+
+      {filteredAnswers.length ===
+        0 && (
+        <div className="mt-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
+          <FaCode className="mx-auto text-xl text-slate-600" />
+
+          <p className="mt-3 text-sm font-black text-slate-300">
+            No answers in this
+            filter.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
